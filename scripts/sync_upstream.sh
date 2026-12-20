@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Sync upstream una-sdk RunLVGL changes into the `upstream-runlvgl` branch so
 # `main` can rebase cleanly onto future SDK updates.
-UNA_SDK="${UNA_SDK:-/Users/rory/Documents/code/una_dev/una-sdk}"
+UNA_SDK="${UNA_SDK:-$(cd "$(dirname "$0")/../.." && pwd)/una-sdk}"
 SRC="${UNA_SDK}/Examples/Apps/RunLVGL"
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
