@@ -238,6 +238,17 @@ public:
     };
     const LapInfo& getLap() const { return mLap; }
 
+    // [BLAZE-RUN] Offline routes & turn-by-turn navigation API
+    const Nav::RouteLibrary* getRouteLibrary() const { return mRouteLibrary; }
+    const Nav::RouteData*    getActiveRoute() const { return mActiveRoute; }
+    int16_t                  getArmedRouteIndex() const { return mArmedRouteIndex; }
+    const Nav::Snapshot&     getNavSnapshot() const { return mNavSnap; }
+    const Nav::BreadcrumbPt* getNavBreadcrumbs() const { return mNavBreadcrumbs; }
+    uint16_t                 getNavBreadcrumbCount() const { return mNavBreadcrumbCount; }
+    Nav::AlertPayload        takePendingNavAlert() { return mPendingNavAlert; }
+    void                     selectRoute(int16_t index);
+    void                     setMapZoomMode(uint8_t mode);
+
 private:
     // Fields required for GUI <-> Service communication
     ModelListener*           modelListener;
@@ -308,6 +319,15 @@ private:
     LapInfo         mLap            {};
     LapCompare::Tracker mLapCompare;   ///< Each lap against the one before
     bool            mDetailsFromToday = false;
+
+    // [BLAZE-RUN] Navigation state mirrored from Service
+    const Nav::RouteLibrary* mRouteLibrary       = nullptr;
+    const Nav::RouteData*    mActiveRoute        = nullptr;
+    int16_t                  mArmedRouteIndex    = -1;
+    Nav::Snapshot            mNavSnap            {};
+    const Nav::BreadcrumbPt* mNavBreadcrumbs     = nullptr;
+    uint16_t                 mNavBreadcrumbCount = 0;
+    Nav::AlertPayload        mPendingNavAlert    {};
     WorkoutFace     mWorkoutFace    {};
     WorkoutStepInfo mWorkoutStep    {};
     WorkoutStepInfo mWorkoutNext    {};

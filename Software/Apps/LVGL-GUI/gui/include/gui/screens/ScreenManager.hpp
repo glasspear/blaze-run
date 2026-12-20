@@ -27,6 +27,8 @@ class Screen;
 
 enum class ScreenId : uint8_t {
     Main,
+    // [BLAZE-RUN] Offline routes picker
+    RouteList,
     // Structured workouts
     WorkoutToday,
     WorkoutList,
@@ -68,6 +70,8 @@ enum class ScreenId : uint8_t {
     TrackHoldConfirm,
     TrackLap,
     TrackRunAlert,
+    // [BLAZE-RUN] Auto-popup turn / off-course alert
+    TrackNavAlert,
     TrackSaved,
     TrackDiscarded,
     TrackStartFailed,

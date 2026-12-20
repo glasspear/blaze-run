@@ -14,6 +14,9 @@
 #include "Settings.hpp"
 #include "Track.hpp"
 #include "ActivitySummary.hpp"
+// [BLAZE-RUN]
+#include "NavEngine.hpp"
+#include "NavRouteLoader.hpp"
 
 // Force 4-byte alignment for all message structures
 #pragma pack(push, 4)
@@ -45,6 +48,11 @@ namespace CustomMessage {
     constexpr SDK::MessageType::Type TRACK_START_FAILED        = 0x0000001A;
     constexpr SDK::MessageType::Type TRACK_SAVE_RESULT         = 0x0000001B;
     constexpr SDK::MessageType::Type SETTINGS_SAVE_FAILED      = 0x0000001C;
+    // [BLAZE-RUN] Service --> GUI navigation messages
+    constexpr SDK::MessageType::Type ROUTE_LIST                = 0x0000001D;
+    constexpr SDK::MessageType::Type ROUTE_LOADED              = 0x0000001E;
+    constexpr SDK::MessageType::Type NAV_DATA_UPDATE           = 0x0000001F;
+    constexpr SDK::MessageType::Type NAV_ALERT                 = 0x00000020;
 
     // GUI --> Service
     constexpr SDK::MessageType::Type SETTINGS_SAVE         = 0x0000000A;
@@ -56,6 +64,9 @@ namespace CustomMessage {
     constexpr SDK::MessageType::Type INTERVALS_NEXT_PHASE  = 0x00000011;  ///< R2: next interval phase or workout step
     constexpr SDK::MessageType::Type WORKOUT_DETAILS_REQUEST = 0x00000017;
     constexpr SDK::MessageType::Type WORKOUT_END             = 0x00000018;
+    // [BLAZE-RUN] GUI --> Service navigation commands
+    constexpr SDK::MessageType::Type ROUTE_SELECT            = 0x00000021;
+    constexpr SDK::MessageType::Type NAV_SET_ZOOM            = 0x00000022;
 
     // Service <-> GUI
     struct SettingsUpd : public SDK::MessageBase {
@@ -523,6 +534,56 @@ namespace CustomMessage {
     static_assert(sizeof(TrackPause) <= 256, "TrackPause must fit a message block");
     static_assert(sizeof(TrackResume) <= 256, "TrackResume must fit a message block");
     static_assert(sizeof(ManualLap) <= 256, "ManualLap must fit a message block");
+
+    // [BLAZE-RUN] Route & turn-by-turn navigation IPC structs
+    struct RouteList : public SDK::MessageBase {
+        const Nav::RouteLibrary* library;  ///< Non-owning pointer to Service member
+        RouteList() : SDK::MessageBase(ROUTE_LIST), library(nullptr) {}
+        explicit RouteList(const Nav::RouteLibrary* lib) : SDK::MessageBase(ROUTE_LIST), library(lib) {}
+    };
+
+    struct RouteLoaded : public SDK::MessageBase {
+        const Nav::RouteData* route;       ///< Non-owning pointer to Service member (nullptr if none)
+        int16_t               armedIndex;  ///< -1 if disarmed
+        RouteLoaded() : SDK::MessageBase(ROUTE_LOADED), route(nullptr), armedIndex(-1) {}
+        RouteLoaded(const Nav::RouteData* r, int16_t idx)
+            : SDK::MessageBase(ROUTE_LOADED), route(r), armedIndex(idx) {}
+    };
+
+    struct NavDataUpd : public SDK::MessageBase {
+        Nav::Snapshot            snap;
+        const Nav::BreadcrumbPt* breadcrumbs;     ///< Non-owning Service buffer
+        uint16_t                 breadcrumbCount;
+        NavDataUpd()
+            : SDK::MessageBase(NAV_DATA_UPDATE), snap{}, breadcrumbs(nullptr), breadcrumbCount(0) {}
+        NavDataUpd(const Nav::Snapshot& s, const Nav::BreadcrumbPt* bc, uint16_t bcCount)
+            : SDK::MessageBase(NAV_DATA_UPDATE), snap(s), breadcrumbs(bc), breadcrumbCount(bcCount) {}
+    };
+
+    struct NavAlert : public SDK::MessageBase {
+        Nav::AlertPayload payload;
+        NavAlert() : SDK::MessageBase(NAV_ALERT), payload{} {}
+        explicit NavAlert(const Nav::AlertPayload& p) : SDK::MessageBase(NAV_ALERT), payload(p) {}
+    };
+
+    struct RouteSelect : public SDK::MessageBase {
+        int16_t index;  ///< -1 to disarm
+        RouteSelect() : SDK::MessageBase(ROUTE_SELECT), index(-1) {}
+        explicit RouteSelect(int16_t idx) : SDK::MessageBase(ROUTE_SELECT), index(idx) {}
+    };
+
+    struct NavSetZoom : public SDK::MessageBase {
+        uint8_t mode;  ///< Nav::MapZoomMode
+        NavSetZoom() : SDK::MessageBase(NAV_SET_ZOOM), mode(0) {}
+        explicit NavSetZoom(uint8_t m) : SDK::MessageBase(NAV_SET_ZOOM), mode(m) {}
+    };
+
+    static_assert(sizeof(RouteList) <= 256, "RouteList must fit a message block");
+    static_assert(sizeof(RouteLoaded) <= 256, "RouteLoaded must fit a message block");
+    static_assert(sizeof(NavDataUpd) <= 256, "NavDataUpd must fit a message block");
+    static_assert(sizeof(NavAlert) <= 256, "NavAlert must fit a message block");
+    static_assert(sizeof(RouteSelect) <= 256, "RouteSelect must fit a message block");
+    static_assert(sizeof(NavSetZoom) <= 256, "NavSetZoom must fit a message block");
 
 } // namespace CustomMessage
 

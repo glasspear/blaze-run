@@ -16,11 +16,27 @@ MenuSettingsScreen::MenuSettingsScreen(Model& model)
 {
 }
 
+namespace {
+const char* zoomTip(uint8_t mode)
+{
+    switch (mode) {
+        case 1:  return "100m";
+        case 2:  return "250m";
+        case 3:  return "500m";
+        default: return "Auto";
+    }
+}
+} // namespace
+
 void MenuSettingsScreen::build()
 {
     mItems[Menu::ID_ALERTS]      = { Style::Simple, "Lap Alerts" };
     mItems[Menu::ID_RUN_ALERTS]  = { Style::Simple, "Run Alerts" };
     mItems[Menu::ID_PHONE_NOTIF] = { Style::Toggle, "Phone\nNotif.", "Phone Notif.", &poppins_semibold_25 };
+    // [BLAZE-RUN] Sound, Vibration, and Map Zoom settings
+    mItems[Menu::ID_SOUNDS]      = { Style::Toggle, "Sounds", "Sounds", &poppins_semibold_25 };
+    mItems[Menu::ID_VIBRO]       = { Style::Toggle, "Vibration", "Vibration", &poppins_semibold_25 };
+    mItems[Menu::ID_MAP_ZOOM]    = { Style::Tip, "Map Zoom", nullptr, &poppins_semibold_25, "Auto", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Auto" };
 
     mMenu      = std::make_unique<WheelMenu>(mRoot, mItems, Menu::ID_COUNT);
     mButtons   = std::make_unique<Widgets::Buttons>(mRoot);
@@ -56,6 +72,21 @@ void MenuSettingsScreen::onKey(uint8_t code)
                 ScreenManager::instance().goTo(ScreenId::MenuAlerts);
             } else if (mMenu->selected() == Menu::ID_RUN_ALERTS) {
                 ScreenManager::instance().goTo(ScreenId::MenuRunAlerts);
+            } else if (mMenu->selected() == Menu::ID_SOUNDS) {
+                Settings sett = mModel.getSettings();
+                sett.soundsEn = !sett.soundsEn;
+                mModel.saveSettings(sett);
+                onSettings(sett);
+            } else if (mMenu->selected() == Menu::ID_VIBRO) {
+                Settings sett = mModel.getSettings();
+                sett.vibroEn = !sett.vibroEn;
+                mModel.saveSettings(sett);
+                onSettings(sett);
+            } else if (mMenu->selected() == Menu::ID_MAP_ZOOM) {
+                Settings sett = mModel.getSettings();
+                sett.mapZoomMode = static_cast<uint8_t>((sett.mapZoomMode + 1) % 4);
+                mModel.saveSettings(sett);
+                onSettings(sett);
             } else {
                 Settings sett = mModel.getSettings();
                 sett.phoneNotifEn = !sett.phoneNotifEn;
@@ -74,6 +105,11 @@ void MenuSettingsScreen::onKey(uint8_t code)
 void MenuSettingsScreen::onSettings(const Settings& settings)
 {
     mItems[Menu::ID_PHONE_NOTIF].toggleState = settings.phoneNotifEn;
+    // [BLAZE-RUN]
+    mItems[Menu::ID_SOUNDS].toggleState      = settings.soundsEn;
+    mItems[Menu::ID_VIBRO].toggleState       = settings.vibroEn;
+    mItems[Menu::ID_MAP_ZOOM].tip            = zoomTip(settings.mapZoomMode);
+    mItems[Menu::ID_MAP_ZOOM].itemTip        = zoomTip(settings.mapZoomMode);
     mMenu->refresh();
 }
 

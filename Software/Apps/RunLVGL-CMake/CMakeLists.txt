@@ -7,12 +7,13 @@ cmake_minimum_required(VERSION 3.21)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/build")
 
 # App configuration
-set(APP_NAME "RunLVGL")
-set(APP_USER_NAME "RunLVGL")
-set(APP_FILE_NAME "RunLVGL")
+# [BLAZE-RUN] App identity & slightly larger LVGL pool for NavMapFace
+set(APP_NAME "BlazeRun")
+set(APP_USER_NAME "Blaze Run")
+set(APP_FILE_NAME "BlazeRun")
 set(APP_TYPE "Activity")
-set(DEV_ID "UNA")
-set(APP_ID "A1B8E3F04C7D925E")
+set(DEV_ID "BLAZE")
+set(APP_ID "C50AB15D9FDC197B")
 set(RESOURCES_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Resources")
 set(OUTPUT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../Output")
 set(LIBS_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../Libs")
@@ -73,7 +74,8 @@ set(GUI_COMPILE_DEFINITIONS
     # A 56 KB LVGL pool, above the SDK's 40 KB: the pool peaks at about 33 KB
     # while the Track screen, with the workout faces, and the action menu both
     # exist during a switch. The simulator's CMakeLists.txt sets the same.
-    "LV_MEM_SIZE=(56U*1024U)"
+    # [BLAZE-RUN] 64 KB LVGL pool to accommodate NavMapFace + alert screens
+    "LV_MEM_SIZE=(64U*1024U)"
 )
 # Frame timing in the syslog, one line per 100 kernel ticks (see the LVGL port).
 # For measuring, not for shipping: cmake -DRUNLVGL_FRAME_STATS=ON ...

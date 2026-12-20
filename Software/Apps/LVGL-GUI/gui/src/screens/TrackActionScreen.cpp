@@ -19,10 +19,22 @@ const WheelMenu::Item kItems[App::MenuNav::TrackView::Action::ID_COUNT] = {
     { Style::Simple, "Resume" },
     { Style::Simple, "Lap" },
     { Style::Simple, "End workout" },
+    // [BLAZE-RUN]
+    { Style::Simple, "Map Zoom" },
     { Style::Simple, "Summary" },
     { Style::Simple, "Save & End" },
     { Style::Simple, "Discard" },
 };
+
+const char* zoomLabel(uint8_t mode)
+{
+    switch (mode) {
+        case 1:  return "Zoom: 100m";
+        case 2:  return "Zoom: 250m";
+        case 3:  return "Zoom: 500m";
+        default: return "Zoom: Auto";
+    }
+}
 } // namespace
 
 TrackActionScreen::TrackActionScreen(Model& model)
@@ -32,12 +44,16 @@ TrackActionScreen::TrackActionScreen(Model& model)
 
 uint16_t TrackActionScreen::itemAt(uint16_t row) const
 {
-    // Without Lap, its row is left out; without a workout, End workout's.
+    // [BLAZE-RUN] Skip Lap, End workout, or Map Zoom when hidden.
     uint16_t item = row;
     if (!mLapShown && item >= Menu::ID_LAP) {
         ++item;
     }
     if (!mWorkoutMode && item >= Menu::ID_END_WORKOUT) {
+        ++item;
+    }
+    const bool hasRoute = (mModel.getActiveRoute() != nullptr && mModel.getActiveRoute()->valid());
+    if (!hasRoute && item >= Menu::ID_MAP_ZOOM) {
         ++item;
     }
     return item;
@@ -46,14 +62,21 @@ uint16_t TrackActionScreen::itemAt(uint16_t row) const
 void TrackActionScreen::build()
 {
     // Lap shows only in a free run, and only once per pause; End workout
-    // only while a structured workout runs.
+    // only while a structured workout runs; Map Zoom only while a route is armed.
     const Track::Data& data = mModel.getTrackData();
     mWorkoutMode = data.workoutMode;
     mLapShown    = !data.intervalsMode && !data.workoutMode && !mModel.isPausedLapTaken();
+    const bool hasRoute = (mModel.getActiveRoute() != nullptr && mModel.getActiveRoute()->valid());
     uint16_t count = 0;
     for (uint16_t i = 0; i < Menu::ID_COUNT; ++i) {
-        if ((mLapShown || i != Menu::ID_LAP) && (mWorkoutMode || i != Menu::ID_END_WORKOUT)) {
-            mItems[count++] = kItems[i];
+        if ((mLapShown || i != Menu::ID_LAP) &&
+            (mWorkoutMode || i != Menu::ID_END_WORKOUT) &&
+            (hasRoute || i != Menu::ID_MAP_ZOOM)) {
+            mItems[count] = kItems[i];
+            if (i == Menu::ID_MAP_ZOOM) {
+                mItems[count].text = zoomLabel(mModel.getSettings().mapZoomMode);
+            }
+            ++count;
         }
     }
     // Surrounding item text sits 6 px higher than the default (TrackActionView).
@@ -127,6 +150,19 @@ void TrackActionScreen::onKey(uint8_t code)
                 case Menu::ID_LAP:
                     mModel.saveLap();
                     break;
+                case Menu::ID_MAP_ZOOM: {
+                    // [BLAZE-RUN] Cycle Auto -> 100m -> 250m -> 500m
+                    const uint8_t nextMode = static_cast<uint8_t>((mModel.getSettings().mapZoomMode + 1) % 4);
+                    mModel.setMapZoomMode(nextMode);
+                    for (uint16_t r = 0; r < mMenu->count(); ++r) {
+                        if (itemAt(r) == Menu::ID_MAP_ZOOM) {
+                            mItems[r].text = zoomLabel(nextMode);
+                            break;
+                        }
+                    }
+                    mMenu->refresh();
+                    break;
+                }
                 case Menu::ID_SUMMARY:
                     ScreenManager::instance().goTo(ScreenId::TrackSummary);
                     break;

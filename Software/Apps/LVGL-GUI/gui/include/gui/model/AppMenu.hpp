@@ -55,7 +55,8 @@ struct Position {
 // -----------------------------------------------------------------------------
 
 struct Root {
-    enum Id { ID_START = 0, ID_WORKOUTS, ID_INTERVALS, ID_SETTINGS,
+    // [BLAZE-RUN] Add ID_ROUTES right after Start.
+    enum Id { ID_START = 0, ID_ROUTES, ID_WORKOUTS, ID_INTERVALS, ID_SETTINGS,
               ID_COUNT, ID_DEFAULT = ID_START };
 
     // The workout list: a Free run row while a workout is armed, then one
@@ -120,8 +121,9 @@ struct Root {
     };
 
     struct Settings {
+        // [BLAZE-RUN] Add Sounds, Vibration, and Map Zoom toggles/cycler.
         enum Id {
-            ID_ALERTS = 0, ID_RUN_ALERTS, ID_PHONE_NOTIF,
+            ID_ALERTS = 0, ID_RUN_ALERTS, ID_PHONE_NOTIF, ID_SOUNDS, ID_VIBRO, ID_MAP_ZOOM,
             ID_COUNT, ID_DEFAULT = ID_ALERTS
         };
 
@@ -184,14 +186,15 @@ struct Root {
 // The track screens' face lists set the order the faces show in; these values
 // only name them (ID_TRACK_PACE shows between ID_TRACK2 and ID_TRACK3).
 struct TrackView {
+    // [BLAZE-RUN] Add ID_MAP face for active route navigation.
     enum Id { ID_WORKOUT_GAUGE = 0, ID_WORKOUT_STEP, ID_WORKOUT_NEXT,
-              ID_INTERVALS, ID_TRACK1, ID_TRACK2, ID_TRACK3, ID_TRACK_PACE,
+              ID_INTERVALS, ID_MAP, ID_TRACK1, ID_TRACK2, ID_TRACK3, ID_TRACK_PACE,
               ID_COUNT, ID_DEFAULT = ID_WORKOUT_GAUGE };
 
     // Lap shows only in a free run, End workout only while a structured
-    // workout runs.
+    // workout runs, Map Zoom only while a route is armed.
     struct Action {
-        enum Id { ID_RESUME = 0, ID_LAP, ID_END_WORKOUT, ID_SUMMARY, ID_SAVE, ID_DISCARD,
+        enum Id { ID_RESUME = 0, ID_LAP, ID_END_WORKOUT, ID_MAP_ZOOM, ID_SUMMARY, ID_SAVE, ID_DISCARD,
                   ID_COUNT, ID_DEFAULT = ID_RESUME };
     };
 };

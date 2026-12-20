@@ -62,6 +62,11 @@ public:
     virtual void onWorkoutDetails() {}
     virtual void onWorkoutData(const Model::WorkoutFace& face) { (void)face; }
     virtual void onWorkoutStep(bool next) { (void)next; }
+    // [BLAZE-RUN]
+    virtual void onRouteList() {}
+    virtual void onRouteLoaded() {}
+    virtual void onNavData() {}
+    virtual void onNavAlert() {}
 
 protected:
     Model* model;

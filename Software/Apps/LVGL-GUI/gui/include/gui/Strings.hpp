@@ -13,7 +13,8 @@
 
 namespace Strings
 {
-inline constexpr const char* kAppNameUc = "RUNLVGL";
+// [BLAZE-RUN]
+inline constexpr const char* kAppNameUc = "BLAZE RUN";
 inline constexpr const char* kKm        = "km";
 inline constexpr const char* kMi        = "mi";
 inline constexpr const char* kNoValue   = "---";

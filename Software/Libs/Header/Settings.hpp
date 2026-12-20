@@ -125,6 +125,11 @@ struct Settings {
 
     RunAlerts runAlerts {};  ///< Run/Walk, pace and heart-rate alerts.
 
+    // [BLAZE-RUN] Silent by default, haptics on by default, Auto map zoom.
+    bool    soundsEn    = false; ///< Buzzer sounds (GPS fix, laps, workouts, turns).
+    bool    vibroEn     = true;  ///< Vibration haptics.
+    uint8_t mapZoomMode = 0;     ///< 0=Auto, 1=100m, 2=250m, 3=500m.
+
 };
 
 #endif // SETTINGS_HPP

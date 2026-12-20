@@ -74,6 +74,8 @@ void TrackScreen::build()
     mWorkoutGauge = std::make_unique<WorkoutFaceGauge>(mRoot);
     mWorkoutStep  = std::make_unique<WorkoutFaceStep>(mRoot);
     mWorkoutNext  = std::make_unique<WorkoutStepCard>(mRoot);
+    // [BLAZE-RUN]
+    mNavMapFace   = std::make_unique<NavMapFace>(mRoot);
 }
 
 void TrackScreen::buildFaceIntervals()
@@ -160,26 +162,44 @@ void TrackScreen::buildFaceStatus()
 
 const uint16_t* TrackScreen::faces(uint16_t& count) const
 {
+    // [BLAZE-RUN] Include ID_MAP face right after the primary face when a route is armed.
+    const bool hasRoute = (mModel.getActiveRoute() != nullptr && mModel.getActiveRoute()->valid());
+
     static const uint16_t kWorkout[] = {
         FaceId::ID_WORKOUT_GAUGE, FaceId::ID_WORKOUT_STEP, FaceId::ID_WORKOUT_NEXT,
+        FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
+    };
+    static const uint16_t kWorkoutMap[] = {
+        FaceId::ID_WORKOUT_GAUGE, FaceId::ID_MAP, FaceId::ID_WORKOUT_STEP, FaceId::ID_WORKOUT_NEXT,
         FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
     };
     static const uint16_t kIntervals[] = {
         FaceId::ID_INTERVALS, FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE,
         FaceId::ID_TRACK3,
     };
+    static const uint16_t kIntervalsMap[] = {
+        FaceId::ID_INTERVALS, FaceId::ID_MAP, FaceId::ID_TRACK1, FaceId::ID_TRACK2,
+        FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
+    };
     static const uint16_t kFree[] = {
         FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
+    };
+    static const uint16_t kFreeMap[] = {
+        FaceId::ID_TRACK1, FaceId::ID_MAP, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE,
+        FaceId::ID_TRACK3,
     };
 
     switch (mMode) {
         case Mode::Workout:
+            if (hasRoute) { count = sizeof(kWorkoutMap) / sizeof(kWorkoutMap[0]); return kWorkoutMap; }
             count = sizeof(kWorkout) / sizeof(kWorkout[0]);
             return kWorkout;
         case Mode::Intervals:
+            if (hasRoute) { count = sizeof(kIntervalsMap) / sizeof(kIntervalsMap[0]); return kIntervalsMap; }
             count = sizeof(kIntervals) / sizeof(kIntervals[0]);
             return kIntervals;
         default:
+            if (hasRoute) { count = sizeof(kFreeMap) / sizeof(kFreeMap[0]); return kFreeMap; }
             count = sizeof(kFree) / sizeof(kFree[0]);
             return kFree;
     }
@@ -240,6 +260,11 @@ void TrackScreen::onShow()
     memcpy(mHrThresholds, mModel.getHrThresholds(), mHrThresholdCount);
 
     onTrackData(data);
+    // [BLAZE-RUN] Bind active route & initial nav snapshot.
+    if (mNavMapFace) {
+        mNavMapFace->setRoute(mModel.getActiveRoute());
+        onNavData();
+    }
     setWorkoutStep(mModel.getWorkoutStep(false));
     mWorkoutNext->showNext(mModel.getWorkoutStep(true));
     setWorkoutFace(mModel.getWorkoutFace());
@@ -281,6 +306,10 @@ void TrackScreen::showFace(uint16_t id)
     setHidden(mWorkoutGauge->root(),  id != FaceId::ID_WORKOUT_GAUGE);
     setHidden(mWorkoutStep->root(),   id != FaceId::ID_WORKOUT_STEP);
     setHidden(mWorkoutNext->root(),   id != FaceId::ID_WORKOUT_NEXT);
+    // [BLAZE-RUN]
+    if (mNavMapFace) {
+        setHidden(mNavMapFace->root(), id != FaceId::ID_MAP);
+    }
     mIndicator->setActive(index);
 }
 
@@ -541,4 +570,24 @@ void TrackScreen::onAccessoryStatus(uint8_t state, const char* /*name*/)
 void TrackScreen::updateHrIcon()
 {
     mSensorRow->setHr(Widgets::SensorStatusRow::hrStateFromSource(mAccessoryState, mHrSource));
+}
+
+// [BLAZE-RUN] Navigation updates & auto-popup turn/off-course alerts.
+void TrackScreen::onNavData()
+{
+    if (mNavMapFace) {
+        mNavMapFace->setNavData(
+            mModel.getNavSnapshot(),
+            mModel.getNavBreadcrumbs(),
+            mModel.getNavBreadcrumbCount(),
+            mIsImperial);
+    }
+}
+
+void TrackScreen::onNavAlert()
+{
+    if (!mLeaving) {
+        mLeaving = true;
+        ScreenManager::instance().goTo(ScreenId::TrackNavAlert);
+    }
 }

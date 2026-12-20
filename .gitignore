@@ -1,0 +1,11 @@
+build-*/
+build/
+Tests/build/
+Output/*.uapp
+Output/*.elf*
+Output/*.map
+Output/*.bin
+dist/
+Software/Apps/LVGL-GUI/simulator/build/
+Software/Apps/RunLVGL-CMake/build/
+.DS_Store

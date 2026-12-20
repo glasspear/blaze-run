@@ -46,6 +46,9 @@
 #include "gui/screens/WorkoutDetailsScreen.hpp"
 #include "gui/screens/WorkoutListScreen.hpp"
 #include "gui/screens/WorkoutMenuScreen.hpp"
+// [BLAZE-RUN]
+#include "gui/nav/RouteListScreen.hpp"
+#include "gui/nav/TrackNavAlertScreen.hpp"
 
 ScreenManager& ScreenManager::instance()
 {
@@ -205,6 +208,8 @@ Screen* ScreenManager::create(ScreenId id)
 
     switch (id) {
         case ScreenId::Main:                      return new MainScreen(m);
+        // [BLAZE-RUN]
+        case ScreenId::RouteList:                 return new RouteListScreen(m);
 
         case ScreenId::WorkoutToday:              return new WorkoutMenuScreen(m, WorkoutMenuScreen::Kind::Today);
         case ScreenId::WorkoutList:               return new WorkoutListScreen(m);
@@ -245,6 +250,8 @@ Screen* ScreenManager::create(ScreenId id)
         case ScreenId::TrackHoldConfirm:          return new TrackHoldConfirmScreen(m);
         case ScreenId::TrackLap:                  return new TrackLapScreen(m);
         case ScreenId::TrackRunAlert:             return new TrackRunAlertScreen(m);
+        // [BLAZE-RUN]
+        case ScreenId::TrackNavAlert:             return new TrackNavAlertScreen(m);
         case ScreenId::TrackSaved:                return new TrackResultScreen(m, TrackResultScreen::Result::Saved);
         case ScreenId::TrackDiscarded:            return new TrackResultScreen(m, TrackResultScreen::Result::Discarded);
         case ScreenId::TrackStartFailed:          return new TrackResultScreen(m, TrackResultScreen::Result::StartFailed);

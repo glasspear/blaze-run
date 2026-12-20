@@ -213,6 +213,15 @@ void Service::run()
                     handleEvent(*static_cast<CustomMessage::WorkoutEnd*>(msg));
                 } break;
 
+                // [BLAZE-RUN]
+                case CustomMessage::ROUTE_SELECT: {
+                    handleEvent(*static_cast<CustomMessage::RouteSelect*>(msg));
+                } break;
+
+                case CustomMessage::NAV_SET_ZOOM: {
+                    handleEvent(*static_cast<CustomMessage::NavSetZoom*>(msg));
+                } break;
+
                 // Sensors messages
                 case SDK::MessageType::EVENT_SENSOR_LAYER_DATA: {
                     auto event = static_cast<SDK::Message::Sensor::EventData*>(msg);
@@ -508,6 +517,10 @@ void Service::onStartGUI()
     sendInitialInfoToGui();
     scanWorkouts();
     sendWorkoutList();
+    // [BLAZE-RUN]
+    mNavEngine.setZoomMode(static_cast<Nav::MapZoomMode>(mSettings.mapZoomMode));
+    scanRoutes();
+    sendRouteList();
 }
 
 void Service::onStopGUI()
@@ -555,6 +568,8 @@ void Service::handleEvent(const CustomMessage::SettingsSave& event)
 {
     bool updCaps = mSettings.phoneNotifEn != event.settings.phoneNotifEn;
     mSettings = event.settings;
+    // [BLAZE-RUN] Keep NavEngine zoom in sync with Settings.
+    mNavEngine.setZoomMode(static_cast<Nav::MapZoomMode>(mSettings.mapZoomMode));
     if (!mSettingsSerializer.save(event.settings)) {
         // They apply until the app closes; the GUI says so.
         LOG_ERROR("Settings not saved\n");
@@ -690,6 +705,10 @@ void Service::backlightOn(uint32_t timeoutMs)
 
 void Service::playBuzzerPattern(uint16_t beepMs, uint8_t count, uint16_t silenceMs, uint8_t volume)
 {
+    // [BLAZE-RUN] Silent by default across GPS fix, laps, workouts, and turns.
+    if (!mSettings.soundsEn) {
+        return;
+    }
     if (count == 0) {
         return;
     }
@@ -723,6 +742,10 @@ void Service::playBuzzerPattern(uint16_t beepMs, uint8_t count, uint16_t silence
 
 void Service::playBuzzerNotes(const SDK::Message::RequestBuzzerPlay::Note notes[], uint8_t count)
 {
+    // [BLAZE-RUN] Silent by default across zone/range alerts.
+    if (!mSettings.soundsEn) {
+        return;
+    }
     if (count > SDK::Message::RequestBuzzerPlay::skMaxNotes) {
         count = SDK::Message::RequestBuzzerPlay::skMaxNotes;
     }
@@ -741,6 +764,10 @@ void Service::playBuzzerNotes(const SDK::Message::RequestBuzzerPlay::Note notes[
 
 void Service::playVibroPattern(SDK::Message::RequestVibroPlay::Effect effect, uint8_t count, uint16_t silenceMs)
 {
+    // [BLAZE-RUN] Gate vibration motor on user setting.
+    if (!mSettings.vibroEn) {
+        return;
+    }
     if (count == 0) {
         return;
     }
@@ -1017,6 +1044,8 @@ void Service::processTrack()
     if (mGps.fix && mTrackState == Track::State::ACTIVE) {
         mTrackMapBuilder.addPoint(newPoint);
     }
+    // [BLAZE-RUN] Update offline route navigation & send live map snapshot.
+    processNavigation();
 
     // Time, s
     mTrackData.totalTime = mTimeCounter.getValueActive();
@@ -2207,5 +2236,120 @@ void Service::playRunAlert(const RunAlerts::Alert& alert)
     if (fb.message) {
         LOG_INFO("Range alert %u: %.4f\n", static_cast<unsigned>(fb.kind), alert.value);
         SDK::send_msg<CustomMessage::RunAlert>(mKernel, fb.kind, alert.value);
+    }
+}
+
+// [BLAZE-RUN] Route scanning, loading, live navigation updates, and distinct haptics.
+
+void Service::scanRoutes()
+{
+    mRouteLibrary.scan(mKernel.fs);
+    if (mArmedRouteIndex >= 0 && static_cast<size_t>(mArmedRouteIndex) >= mRouteLibrary.size()) {
+        mArmedRouteIndex = -1;
+        mActiveRoute.clear();
+        mNavEngine.reset(nullptr);
+    }
+}
+
+void Service::sendRouteList()
+{
+    SDK::send_msg<CustomMessage::RouteList>(mKernel, &mRouteLibrary);
+    SDK::send_msg<CustomMessage::RouteLoaded>(
+        mKernel,
+        mActiveRoute.valid() ? &mActiveRoute : nullptr,
+        mArmedRouteIndex);
+}
+
+void Service::handleEvent(const CustomMessage::RouteSelect& event)
+{
+    if (event.index < 0 || static_cast<size_t>(event.index) >= mRouteLibrary.size()) {
+        mArmedRouteIndex = -1;
+        mActiveRoute.clear();
+        mNavEngine.reset(nullptr);
+        SDK::send_msg<CustomMessage::RouteLoaded>(mKernel, nullptr, -1);
+        return;
+    }
+
+    const Nav::RouteEntry& entry = mRouteLibrary.entry(static_cast<size_t>(event.index));
+    if (mActiveRoute.loadFromFile(mKernel.fs, entry.filename)) {
+        mArmedRouteIndex = event.index;
+        mNavEngine.setZoomMode(static_cast<Nav::MapZoomMode>(mSettings.mapZoomMode));
+        mNavEngine.reset(&mActiveRoute);
+        SDK::send_msg<CustomMessage::RouteLoaded>(mKernel, &mActiveRoute, mArmedRouteIndex);
+    } else {
+        mArmedRouteIndex = -1;
+        mActiveRoute.clear();
+        mNavEngine.reset(nullptr);
+        SDK::send_msg<CustomMessage::RouteLoaded>(mKernel, nullptr, -1);
+    }
+}
+
+void Service::handleEvent(const CustomMessage::NavSetZoom& event)
+{
+    const uint8_t mode = event.mode <= 3 ? event.mode : 0;
+    mSettings.mapZoomMode = mode;
+    mNavEngine.setZoomMode(static_cast<Nav::MapZoomMode>(mode));
+    mSettingsSerializer.save(mSettings);
+    SDK::send_msg<CustomMessage::NavDataUpd>(
+        mKernel,
+        mNavEngine.snapshot(),
+        mNavEngine.breadcrumbs(),
+        static_cast<uint16_t>(mNavEngine.breadcrumbCount()));
+}
+
+void Service::processNavigation()
+{
+    if (!mActiveRoute.valid()) {
+        return;
+    }
+    if (mGps.fix) {
+        const bool active = (mTrackState == Track::State::ACTIVE);
+        const Nav::TickEvents ev = mNavEngine.update(mGps.latitude, mGps.longitude, mTrackData.speed, active);
+        if (ev.turnAlertFired || ev.offCourseEntered) {
+            playNavHaptics(ev);
+            backlightOn();
+            if (ev.offCourseEntered) {
+                playBuzzerPattern(120, 3, 80);
+            } else {
+                playBuzzerPattern(100, 1);
+            }
+            SDK::send_msg<CustomMessage::NavAlert>(mKernel, ev.alert);
+        } else if (ev.backOnCourse) {
+            playVibroPattern(SDK::Message::RequestVibroPlay::Effect::STRONG_CLICK_100);
+            backlightOn();
+        }
+    }
+    SDK::send_msg<CustomMessage::NavDataUpd>(
+        mKernel,
+        mNavEngine.snapshot(),
+        mNavEngine.breadcrumbs(),
+        static_cast<uint16_t>(mNavEngine.breadcrumbCount()));
+}
+
+void Service::playNavHaptics(const Nav::TickEvents& ev)
+{
+    using Eff = SDK::Message::RequestVibroPlay::Effect;
+    if (ev.offCourseEntered) {
+        playVibroPattern(Eff::PULSING_STRONG_1_100, 3, 120);
+        return;
+    }
+    switch (static_cast<Nav::TurnType>(ev.alert.turnType)) {
+        case Nav::TurnType::SlightLeft:
+        case Nav::TurnType::Left:
+        case Nav::TurnType::SharpLeft:
+            playVibroPattern(Eff::SHORT_DOUBLE_CLICK_STRONG_1_100, 2, 120);
+            break;
+        case Nav::TurnType::SlightRight:
+        case Nav::TurnType::Right:
+        case Nav::TurnType::SharpRight:
+            playVibroPattern(Eff::STRONG_BUZZ_100, 1);
+            playVibroPattern(Eff::STRONG_CLICK_100, 1);
+            break;
+        case Nav::TurnType::UTurn:
+            playVibroPattern(Eff::PULSING_STRONG_1_100, 3, 120);
+            break;
+        default:
+            playVibroPattern(Eff::STRONG_CLICK_100, 1);
+            break;
     }
 }

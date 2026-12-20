@@ -696,8 +696,48 @@ bool Model::customMessageHandler(SDK::MessageBase* message)
             }
         } break;
 
+        // [BLAZE-RUN] Navigation messages
+        case CustomMessage::ROUTE_LIST: {
+            auto* msg = static_cast<CustomMessage::RouteList*>(message);
+            mRouteLibrary = msg->library;
+            modelListener->onRouteList();
+        } break;
+
+        case CustomMessage::ROUTE_LOADED: {
+            auto* msg = static_cast<CustomMessage::RouteLoaded*>(message);
+            mActiveRoute = msg->route;
+            mArmedRouteIndex = msg->armedIndex;
+            modelListener->onRouteLoaded();
+        } break;
+
+        case CustomMessage::NAV_DATA_UPDATE: {
+            auto* msg = static_cast<CustomMessage::NavDataUpd*>(message);
+            mNavSnap = msg->snap;
+            mNavBreadcrumbs = msg->breadcrumbs;
+            mNavBreadcrumbCount = msg->breadcrumbCount;
+            modelListener->onNavData();
+        } break;
+
+        case CustomMessage::NAV_ALERT: {
+            auto* msg = static_cast<CustomMessage::NavAlert*>(message);
+            mPendingNavAlert = msg->payload;
+            modelListener->onNavAlert();
+        } break;
+
         default:
             break;
     }
     return true;
+}
+
+// [BLAZE-RUN] Route & map zoom commands
+void Model::selectRoute(int16_t index)
+{
+    SDK::send_msg<CustomMessage::RouteSelect>(mKernel, index);
+}
+
+void Model::setMapZoomMode(uint8_t mode)
+{
+    mSettings.mapZoomMode = mode <= 3 ? mode : 0;
+    SDK::send_msg<CustomMessage::NavSetZoom>(mKernel, mSettings.mapZoomMode);
 }

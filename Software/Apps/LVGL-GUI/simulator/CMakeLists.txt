@@ -25,7 +25,7 @@ if("$ENV{UNA_SDK}" STREQUAL "")
     message(FATAL_ERROR "UNA_SDK environment variable is not set. Point it at the SDK root.")
 endif()
 
-project(RunLVGLSimulator C CXX)
+project(BlazeRunSimulator C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,7 +45,7 @@ foreach(cfg Debug Release RelWithDebInfo MinSizeRel)
     set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CFG} "${SIM_BIN_DIR}")
 endforeach()
 
-add_executable(RunLVGLSimulator
+add_executable(BlazeRunSimulator
     main.cpp
     ${GUI_APP_SOURCES}
     ${LIBS_SOURCES}
@@ -54,7 +54,7 @@ add_executable(RunLVGLSimulator
     ${UNA_SDK_SOURCES_SIMULATOR_LVGL}
 )
 
-target_include_directories(RunLVGLSimulator PRIVATE
+target_include_directories(BlazeRunSimulator PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}          # ConfigurationSimulator.hpp
     ${GUI_APP_INCLUDE_DIRS}
     ${LIBS_INCLUDE_DIRS}
@@ -64,21 +64,22 @@ target_include_directories(RunLVGLSimulator PRIVATE
 
 # The identity the service writes into settings and FIT files. The values
 # stand in for what the .uapp build derives from CMakeLists.txt and git.
-target_compile_definitions(RunLVGLSimulator PRIVATE
+target_compile_definitions(BlazeRunSimulator PRIVATE
     ${UNA_SDK_DEFINES_SIMULATOR}
     ${UNA_SDK_DEFINES_GUI_LVGL}
-    "LV_MEM_SIZE=(56U*1024U)"  # as in RunLVGL-CMake/CMakeLists.txt
-    APP_ID="A1B8E3F04C7D925E"
-    DEV_ID="UNA Simulator"
+    # [BLAZE-RUN] 64 KB LVGL pool + Blaze Run App ID
+    "LV_MEM_SIZE=(64U*1024U)"
+    APP_ID="C50AB15D9FDC197B"
+    DEV_ID="Blaze Simulator"
     BUILD_VERSION="1.0.0-sim"
 )
 
 find_package(Threads REQUIRED)
-target_link_libraries(RunLVGLSimulator PRIVATE Threads::Threads)
-una_simulator_link_sdl2(RunLVGLSimulator)
+target_link_libraries(BlazeRunSimulator PRIVATE Threads::Threads)
+una_simulator_link_sdl2(BlazeRunSimulator)
 
 if(MSVC)
-    target_compile_options(RunLVGLSimulator PRIVATE /W3 /MP)
+    target_compile_options(BlazeRunSimulator PRIVATE /W3 /MP)
 else()
-    target_compile_options(RunLVGLSimulator PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    target_compile_options(BlazeRunSimulator PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()

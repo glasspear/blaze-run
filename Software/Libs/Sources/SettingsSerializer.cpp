@@ -135,6 +135,10 @@ bool SettingsSerializer::save(const Settings &settings)
     writer.add("calib_trace_en", settings.calibTraceEn);
     writer.add("alert_distance_id", static_cast<uint8_t>(settings.alertDistanceId));
     writer.add("alert_time_id",     static_cast<uint8_t>(settings.alertTimeId));
+    // [BLAZE-RUN]
+    writer.add("sounds_en",         settings.soundsEn);
+    writer.add("vibro_en",          settings.vibroEn);
+    writer.add("map_zoom",          settings.mapZoomMode);
 
     writer.startMap("intervals");
     writer.add("repeats_num",   settings.intervals.repeatsNum);
@@ -265,6 +269,17 @@ bool SettingsSerializer::load(Settings &settings)
     }
 
     loadRunAlerts(reader, settings.runAlerts);
+
+    // [BLAZE-RUN] Default to silent / vibro ON / Auto zoom when keys absent.
+    settings.soundsEn = false;
+    settings.vibroEn = true;
+    settings.mapZoomMode = 0;
+    reader.get("sounds_en", settings.soundsEn);
+    reader.get("vibro_en", settings.vibroEn);
+    uint8_t mz = 0;
+    if (reader.get("map_zoom", mz) && mz <= 3) {
+        settings.mapZoomMode = mz;
+    }
 
     delete[] buffer;
 

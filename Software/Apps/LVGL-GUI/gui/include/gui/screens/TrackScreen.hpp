@@ -18,6 +18,8 @@
 #include "gui/screens/Screen.hpp"
 #include "gui/widgets/Widgets.hpp"
 #include "gui/widgets/WorkoutFaces.hpp"
+// [BLAZE-RUN]
+#include "gui/nav/NavMapFace.hpp"
 
 class TrackScreen : public Screen
 {
@@ -41,6 +43,9 @@ public:
     void onAccessoryStatus(uint8_t state, const char* name) override;
     void onWorkoutData(const Model::WorkoutFace& face) override;
     void onWorkoutStep(bool next) override;
+    // [BLAZE-RUN]
+    void onNavData() override;
+    void onNavAlert() override;
 
 protected:
     void build() override;
@@ -118,6 +123,8 @@ private:
     std::unique_ptr<WorkoutFaceGauge> mWorkoutGauge;
     std::unique_ptr<WorkoutFaceStep>  mWorkoutStep;
     std::unique_ptr<WorkoutStepCard>  mWorkoutNext;
+    // [BLAZE-RUN] Offline route map face
+    std::unique_ptr<NavMapFace>       mNavMapFace;
 
     std::unique_ptr<Widgets::Buttons>         mButtons;
     std::unique_ptr<Widgets::ScrollIndicator> mIndicator;

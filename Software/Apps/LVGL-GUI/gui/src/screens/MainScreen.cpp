@@ -23,8 +23,10 @@ namespace
 // Same items and geometry as MainView::setupItems() in the TouchGFX app.
 using Style = WheelMenu::Item::Style;
 const WheelMenu::Item kItems[App::MenuNav::Root::ID_COUNT] = {
-    // ID_START: a Tip naming the workout when one is armed (onWorkoutList)
+    // ID_START: a Tip naming the workout or route when armed
     { Style::Simple, "Start", nullptr, &poppins_semibold_35 },
+    // [BLAZE-RUN] ID_ROUTES
+    { Style::Simple, "Routes" },
     // ID_WORKOUTS
     { Style::Simple, "Workouts" },
     // ID_INTERVALS: icon beside left-aligned text, in both slots
@@ -84,6 +86,14 @@ void MainScreen::onWorkoutList()
         start.style   = Style::Tip;
         start.tip     = mArmedName;
         start.itemTip = "";
+    } else if (mModel.getActiveRoute() && mModel.getActiveRoute()->valid()) {
+        // [BLAZE-RUN] Show armed route name under Start.
+        strncpy(mArmedName, mModel.getActiveRoute()->header.name, sizeof(mArmedName) - 1);
+        mArmedName[sizeof(mArmedName) - 1] = '\0';
+        WorkoutUi::fitWidth(mArmedName, sizeof(mArmedName), Theme::font(Theme::Font::Italic18), 180);
+        start.style   = Style::Tip;
+        start.tip     = mArmedName;
+        start.itemTip = "";
     } else if (mRunWalk) {
         start.style   = Style::Tip;
         start.tip     = RunAlerts::kRunWalkName;
@@ -139,6 +149,10 @@ void MainScreen::confirm()
                 mModel.setPendingIntervalsMode(false);
                 ScreenManager::instance().goTo(ScreenId::TrackStartConfirm);
             }
+            break;
+        case Menu::ID_ROUTES:
+            // [BLAZE-RUN] Route picker (reachable indoors without GPS fix).
+            ScreenManager::instance().goTo(ScreenId::RouteList);
             break;
         case Menu::ID_WORKOUTS:
             ScreenManager::instance().goTo(ScreenId::WorkoutList);

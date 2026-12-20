@@ -263,6 +263,12 @@ private:
     RunAlerts::Monitor   mRunAlerts;  ///< About 1.2 KB: the Service is statically allocated.
     RunAlerts::BuzzClock mBuzzClock;  ///< When the buzzer last started, so alerts never overlap.
 
+    // [BLAZE-RUN] Offline routes & turn-by-turn navigation state (heap vectors, zero stack cost).
+    Nav::RouteLibrary mRouteLibrary;
+    Nav::RouteData    mActiveRoute;
+    int16_t           mArmedRouteIndex = -1;
+    Nav::NavEngine    mNavEngine;
+
     // -- Lifecycle ------------------------------------------------------------
 
     void connectGps();
@@ -286,6 +292,13 @@ private:
     void handleEvent(const CustomMessage::IntervalsNextPhase& event);
     void handleEvent(const CustomMessage::WorkoutDetailsRequest& event);
     void handleEvent(const CustomMessage::WorkoutEnd& event);
+    // [BLAZE-RUN]
+    void handleEvent(const CustomMessage::RouteSelect& event);
+    void handleEvent(const CustomMessage::NavSetZoom& event);
+    void scanRoutes();
+    void sendRouteList();
+    void processNavigation();
+    void playNavHaptics(const Nav::TickEvents& ev);
 
     // -- Track control --------------------------------------------------------
 
