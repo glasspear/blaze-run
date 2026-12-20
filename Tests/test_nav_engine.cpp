@@ -158,12 +158,102 @@ int testNavEngineCueOffCourseAndZoom() {
     return 0;
 }
 
+int testNavEngineOutAndBackAndLoop() {
+    const double originLat = 45.10000;
+    const double originLon = -64.50000;
+    const int32_t originLatE7 = static_cast<int32_t>(std::llround(originLat * 1e7));
+    const int32_t originLonE7 = static_cast<int32_t>(std::llround(originLon * 1e7));
+    const uint16_t cosLatQ15 = static_cast<uint16_t>(std::llround(std::cos(originLat * 0.017453292519943295) * 32768.0));
+
+    // Out-and-back (0->200m N), loop (200m N -> 100m E -> 100m S -> 100m W back to 200m N), return (200m N -> 0 S).
+    Nav::UrouteTrackPt track[] = {
+        {    0,    0,    0 }, // 0: start
+        {    0, 2000, 2000 }, // 1: stem north / loop entry
+        { 1000, 2000, 3000 }, // 2: east
+        { 1000, 3000, 4000 }, // 3: north
+        {    0, 3000, 5000 }, // 4: west
+        {    0, 2000, 6000 }, // 5: back at stem junction
+        {    0,    0, 8000 }, // 6: back at start
+    };
+    Nav::UrouteCue cues[] = {
+        { 2000,    0, 2000, 1, static_cast<uint8_t>(Nav::TurnType::Right), 1, "Right into loop" },
+        { 6000,    0, 2000, 5, static_cast<uint8_t>(Nav::TurnType::Left),  1, "Left to finish" },
+    };
+
+    Nav::UrouteHeader hdr {};
+    std::memcpy(hdr.magic, Nav::kMagic, 4);
+    hdr.version = Nav::kFormatVersion;
+    hdr.routeIdHash = 0xAABBCCDDu;
+    hdr.originLatE7 = originLatE7;
+    hdr.originLonE7 = originLonE7;
+    hdr.cosLatQ15 = cosLatQ15;
+    hdr.totalDistDm = 8000u;
+    hdr.numTrackPts = 7;
+    hdr.numCues = 2;
+    std::strncpy(hdr.name, "OutBack Loop", sizeof(hdr.name) - 1);
+
+    std::vector<uint8_t> buf;
+    auto append = [&](const void* p, size_t n) {
+        const auto* b = static_cast<const uint8_t*>(p);
+        buf.insert(buf.end(), b, b + n);
+    };
+    append(&hdr, sizeof(hdr));
+    append(track, sizeof(track));
+    append(cues, sizeof(cues));
+    const uint32_t crc = Nav::crc32Compute(buf.data(), buf.size());
+    append(&crc, sizeof(crc));
+
+    Nav::RouteData route;
+    CHECK(route.loadFromMemory(buf.data(), buf.size()));
+
+    Nav::NavEngine engine;
+    engine.reset(&route);
+
+    auto latAtM = [&](double northM) { return originLat + northM / 111319.4908; };
+    auto lonAtM = [&](double eastM) {
+        const double cosLat = std::cos(originLat * 0.017453292519943295);
+        return originLon + eastM / (111319.4908 * cosLat);
+    };
+
+    // Outbound leg heading north: must stay on segment 0 (never jump to return leg segment 5).
+    engine.update(latAtM(10.0), lonAtM(0.0), 3.0f, true);
+    engine.update(latAtM(80.0), lonAtM(0.0), 3.0f, true);
+    CHECK(engine.snapshot().routeIdx == 0);
+    CHECK(engine.snapshot().distRemainingM > 650.0f);
+
+    // Approach loop entry cue at 200 m -> Right turn alert fires.
+    auto ev1 = engine.update(latAtM(155.0), lonAtM(0.0), 3.0f, true);
+    CHECK(ev1.turnAlertFired);
+    CHECK(ev1.alert.turnType == static_cast<uint8_t>(Nav::TurnType::Right));
+
+    // Walk around loop.
+    engine.update(latAtM(200.0), lonAtM(50.0), 3.0f, true);
+    engine.update(latAtM(250.0), lonAtM(100.0), 3.0f, true);
+    engine.update(latAtM(300.0), lonAtM(50.0), 3.0f, true);
+    engine.update(latAtM(295.0), lonAtM(0.0), 3.0f, true);
+    engine.update(latAtM(275.0), lonAtM(0.0), 3.0f, true);
+
+    // Return south back into stem junction -> Left turn alert fires and snaps to return leg.
+    auto ev2 = engine.update(latAtM(255.0), lonAtM(0.0), 3.0f, true);
+    CHECK(ev2.turnAlertFired);
+    CHECK(ev2.alert.turnType == static_cast<uint8_t>(Nav::TurnType::Left));
+
+    // Running south on the stem must snap to segment 5 (return leg).
+    engine.update(latAtM(150.0), lonAtM(0.0), 3.0f, true);
+    CHECK(engine.snapshot().routeIdx == 5);
+    CHECK(engine.snapshot().distRemainingM < 200.0f);
+
+    ++gPassed;
+    return 0;
+}
+
 } // namespace
 
 int main() {
     if (testSettingsDefaults() != 0) return 1;
     if (testUrouteDecodeAndCrc() != 0) return 1;
     if (testNavEngineCueOffCourseAndZoom() != 0) return 1;
-    std::printf("PASS: %d/3 NavEngine tests\n", gPassed);
+    if (testNavEngineOutAndBackAndLoop() != 0) return 1;
+    std::printf("PASS: %d/4 NavEngine tests\n", gPassed);
     return 0;
 }

@@ -105,4 +105,19 @@ inline void drawRotatedArrow(lv_layer_t* layer, int32_t cx, int32_t cy, int32_t 
              color, width);
 }
 
+inline void drawChevron(lv_layer_t* layer, int32_t px, int32_t py,
+                        float ux, float uy, int32_t size,
+                        lv_color_t color, int32_t width)
+{
+    // Perpendicular vector (-uy, ux)
+    const float nx = -uy;
+    const float ny = ux;
+    const int32_t backX1 = px + static_cast<int32_t>((-ux + nx * 0.75f) * size);
+    const int32_t backY1 = py + static_cast<int32_t>((-uy + ny * 0.75f) * size);
+    const int32_t backX2 = px + static_cast<int32_t>((-ux - nx * 0.75f) * size);
+    const int32_t backY2 = py + static_cast<int32_t>((-uy - ny * 0.75f) * size);
+    drawLine(layer, backX1, backY1, px, py, color, width);
+    drawLine(layer, backX2, backY2, px, py, color, width);
+}
+
 } // namespace NavDraw

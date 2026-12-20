@@ -26,6 +26,7 @@ struct Snapshot {
     float    distToNextCueM;
     uint16_t zoomRadiusM;      ///< Effective viewport radius (m)
     uint16_t nextCueIdx;
+    uint16_t routeIdx;
     bool     hasNextCue;
     char     nextCueText[48];
 };
@@ -53,7 +54,7 @@ public:
     static constexpr float  kOffCourseEnterM = 35.0f;
     static constexpr float  kOffCourseClearM = 22.0f;
     static constexpr uint8_t kOffCourseDebounceTicks = 3;
-    static constexpr float  kCueAlertDistM = 55.0f;
+    static constexpr float  kCueAlertDistM = 60.0f;
     static constexpr float  kCuePassDistM = 18.0f;
     static constexpr float  kAutoZoomCloseM = 120.0f;
     static constexpr uint16_t kZoomCruiseM = 250;
@@ -75,8 +76,10 @@ private:
     Snapshot         mSnap {};
 
     bool     mHasPrevPos = false;
+    bool     mHasHeading = false;
     int32_t  mPrevXDm = 0;
     int32_t  mPrevYDm = 0;
+    float    mAlongDistM = 0.0f;
 
     uint16_t mRouteIdx = 0;
     uint16_t mNextCueIdx = 0;

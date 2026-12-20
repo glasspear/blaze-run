@@ -8,6 +8,7 @@ namespace Nav {
 namespace {
 
 constexpr double kRadToDeg = 57.29577951308232;
+constexpr double kDegToRad = 0.017453292519943295;
 
 float wrap360(float deg) {
     while (deg < 0.0f) {
@@ -63,8 +64,10 @@ void NavEngine::reset(const RouteData* route) {
     mSnap.hasRoute = (mRoute != nullptr);
     mSnap.zoomRadiusM = manualZoomMeters(mZoomMode);
     mHasPrevPos = false;
+    mHasHeading = false;
     mPrevXDm = 0;
     mPrevYDm = 0;
+    mAlongDistM = 0.0f;
     mRouteIdx = 0;
     mNextCueIdx = 0;
     mOffCourseTicks = 0;
@@ -120,9 +123,10 @@ TickEvents NavEngine::update(double latDeg, double lonDeg, float speedMps, bool 
         const float moveM = std::sqrt(dxM * dxM + dyM * dyM);
         if (speedMps >= 0.8f && moveM >= 1.0f) {
             const float rawDeg = wrap360(static_cast<float>(std::atan2(dxM, dyM) * kRadToDeg));
-            mSnap.headingDeg = (mSnap.headingDeg == 0.0f && mBreadcrumbCount == 0)
+            mSnap.headingDeg = (!mHasHeading && mBreadcrumbCount == 0)
                                    ? rawDeg
                                    : smoothHeading(mSnap.headingDeg, rawDeg, 0.35f);
+            mHasHeading = true;
             mPrevXDm = xDm;
             mPrevYDm = yDm;
         }
@@ -146,24 +150,32 @@ TickEvents NavEngine::update(double latDeg, double lonDeg, float speedMps, bool 
         }
     }
 
-    // Snap runner to nearest route segment (local window first, full scan if far off).
+    // Snap runner to nearest route segment using a distance-along window +
+    // heading-aware scoring so overlapping out-and-back legs never jump early.
     const auto& pts = mRoute->trackPts;
     const size_t n = pts.size();
-    size_t winStart = (mRouteIdx > 20) ? (mRouteIdx - 20) : 0;
-    size_t winEnd = (static_cast<size_t>(mRouteIdx) + 80 < n) ? (mRouteIdx + 80) : n;
+    const float winMinM = (mAlongDistM > 60.0f) ? (mAlongDistM - 60.0f) : 0.0f;
+    const float winMaxM = mAlongDistM + 300.0f;
 
-    auto findNearest = [&](size_t start, size_t end,
+    auto findNearest = [&](bool useAlongWindow,
                            size_t& bestIdx, float& bestDistM,
                            float& bestProjX, float& bestProjY, float& bestAlongM) {
-        bestIdx = start;
+        bestIdx = mRouteIdx;
         bestDistM = 1e9f;
-        bestProjX = static_cast<float>(pts[start].xDm) * 0.1f;
-        bestProjY = static_cast<float>(pts[start].yDm) * 0.1f;
-        bestAlongM = static_cast<float>(pts[start].cumDistDm) * 0.1f;
+        bestProjX = static_cast<float>(pts[bestIdx].xDm) * 0.1f;
+        bestProjY = static_cast<float>(pts[bestIdx].yDm) * 0.1f;
+        bestAlongM = static_cast<float>(pts[bestIdx].cumDistDm) * 0.1f;
+        float bestScore = 1e9f;
+
         const float px = static_cast<float>(xDm) * 0.1f;
         const float py = static_cast<float>(yDm) * 0.1f;
-        const size_t segEnd = (end > 1) ? (end - 1) : 0;
-        for (size_t i = start; i < segEnd; ++i) {
+        const size_t segEnd = (n > 1) ? (n - 1) : 0;
+        for (size_t i = 0; i < segEnd; ++i) {
+            const float d0 = static_cast<float>(pts[i].cumDistDm) * 0.1f;
+            const float d1 = static_cast<float>(pts[i + 1].cumDistDm) * 0.1f;
+            if (useAlongWindow && (d1 < winMinM || d0 > winMaxM)) {
+                continue;
+            }
             const float ax = static_cast<float>(pts[i].xDm) * 0.1f;
             const float ay = static_cast<float>(pts[i].yDm) * 0.1f;
             const float bx = static_cast<float>(pts[i + 1].xDm) * 0.1f;
@@ -177,14 +189,27 @@ TickEvents NavEngine::update(double latDeg, double lonDeg, float speedMps, bool 
             const float qx = ax + t * dx;
             const float qy = ay + t * dy;
             const float d = std::sqrt((px - qx) * (px - qx) + (py - qy) * (py - qy));
-            if (d < bestDistM) {
+            const float candAlong = d0 + t * (d1 - d0);
+
+            float headingPenalty = 0.0f;
+            if (mHasHeading && lenSq > 1e-4f) {
+                const float segDeg = wrap360(static_cast<float>(std::atan2(dx, dy) * kRadToDeg));
+                const float cosDiff = static_cast<float>(std::cos((segDeg - mSnap.headingDeg) * kDegToRad));
+                if (cosDiff < -0.25f) {
+                    headingPenalty = 45.0f;
+                } else if (cosDiff < 0.25f) {
+                    headingPenalty = 12.0f;
+                }
+            }
+            const float continuityPenalty = 0.02f * std::fabs(candAlong - mAlongDistM);
+            const float score = d + headingPenalty + continuityPenalty;
+            if (score < bestScore) {
+                bestScore = score;
                 bestDistM = d;
                 bestIdx = i;
                 bestProjX = qx;
                 bestProjY = qy;
-                const float d0 = static_cast<float>(pts[i].cumDistDm) * 0.1f;
-                const float d1 = static_cast<float>(pts[i + 1].cumDistDm) * 0.1f;
-                bestAlongM = d0 + t * (d1 - d0);
+                bestAlongM = candAlong;
             }
         }
     };
@@ -194,12 +219,14 @@ TickEvents NavEngine::update(double latDeg, double lonDeg, float speedMps, bool 
     float bestProjX = 0.0f;
     float bestProjY = 0.0f;
     float alongDistM = 0.0f;
-    findNearest(winStart, winEnd, bestIdx, bestDistM, bestProjX, bestProjY, alongDistM);
+    findNearest(true, bestIdx, bestDistM, bestProjX, bestProjY, alongDistM);
     if (bestDistM > kOffCourseEnterM) {
-        findNearest(0, n, bestIdx, bestDistM, bestProjX, bestProjY, alongDistM);
+        findNearest(false, bestIdx, bestDistM, bestProjX, bestProjY, alongDistM);
     }
 
+    mAlongDistM = alongDistM;
     mRouteIdx = static_cast<uint16_t>(bestIdx);
+    mSnap.routeIdx = mRouteIdx;
     mSnap.crossTrackM = bestDistM;
 
     const float totalDistM = static_cast<float>(mRoute->header.totalDistDm) * 0.1f;

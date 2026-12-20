@@ -2329,27 +2329,27 @@ void Service::processNavigation()
 void Service::playNavHaptics(const Nav::TickEvents& ev)
 {
     using Eff = SDK::Message::RequestVibroPlay::Effect;
+    // Send a single RequestVibroPlay per alert so distinct effects never cancel each other.
     if (ev.offCourseEntered) {
-        playVibroPattern(Eff::PULSING_STRONG_1_100, 3, 120);
+        playVibroPattern(Eff::STRONG_BUZZ_100, 3, 140);
         return;
     }
     switch (static_cast<Nav::TurnType>(ev.alert.turnType)) {
         case Nav::TurnType::SlightLeft:
         case Nav::TurnType::Left:
         case Nav::TurnType::SharpLeft:
-            playVibroPattern(Eff::SHORT_DOUBLE_CLICK_STRONG_1_100, 2, 120);
+            playVibroPattern(Eff::STRONG_BUZZ_100, 2, 160);
             break;
         case Nav::TurnType::SlightRight:
         case Nav::TurnType::Right:
         case Nav::TurnType::SharpRight:
-            playVibroPattern(Eff::STRONG_BUZZ_100, 1);
-            playVibroPattern(Eff::STRONG_CLICK_100, 1);
+            playVibroPattern(Eff::ALERT_750MS_100, 1);
             break;
         case Nav::TurnType::UTurn:
-            playVibroPattern(Eff::PULSING_STRONG_1_100, 3, 120);
+            playVibroPattern(Eff::STRONG_BUZZ_100, 3, 140);
             break;
         default:
-            playVibroPattern(Eff::STRONG_CLICK_100, 1);
+            playVibroPattern(Eff::ALERT_750MS_100, 1);
             break;
     }
 }

@@ -19,8 +19,9 @@ constexpr uint32_t kColRoadPath  = 0x555555;
 constexpr uint32_t kColRoadMinor = 0x808080;
 constexpr uint32_t kColRoadMajor = 0xAAAAAA;
 constexpr uint32_t kColWaterway  = 0x0055AA;
-constexpr uint32_t kColRoute     = 0x00FFAA;
-constexpr uint32_t kColCrumb     = 0xFFAA00;
+constexpr uint32_t kColRouteDone = 0x005555;
+constexpr uint32_t kColRoute     = 0x00FF55;
+constexpr uint32_t kColCrumb     = 0xAA5500;
 constexpr uint32_t kColOffBg     = 0xAA0000;
 constexpr uint32_t kColHudBg     = 0x000000;
 
@@ -208,9 +209,11 @@ void NavMapFace::onDraw(lv_layer_t* layer) {
         }
     }
 
-    // 2. Planned route polyline in high-contrast green/cyan.
-    const lv_color_t routeCol = Theme::rgb(kColRoute);
-    for (size_t i = 1; i < mRoute->trackPts.size(); ++i) {
+    // 2. Completed route segments (muted teal underneath).
+    const size_t ptCount = mRoute->trackPts.size();
+    const size_t splitIdx = (mSnap.routeIdx < ptCount) ? mSnap.routeIdx : 0;
+    const lv_color_t doneCol = Theme::rgb(kColRouteDone);
+    for (size_t i = 1; i <= splitIdx && i < ptCount; ++i) {
         int32_t x1 = 0, y1 = 0, x2 = 0, y2 = 0;
         toScreen(mRoute->trackPts[i - 1].xDm, mRoute->trackPts[i - 1].yDm, x1, y1);
         toScreen(mRoute->trackPts[i].xDm, mRoute->trackPts[i].yDm, x2, y2);
@@ -218,10 +221,10 @@ void NavMapFace::onDraw(lv_layer_t* layer) {
             (y1 < -20 && y2 < -20) || (y1 > 260 && y2 > 260)) {
             continue;
         }
-        NavDraw::drawLine(layer, x1, y1, x2, y2, routeCol, 4);
+        NavDraw::drawLine(layer, x1, y1, x2, y2, doneCol, 3);
     }
 
-    // 3. Breadcrumb trail already run.
+    // 3. Breadcrumb trail already run (underneath upcoming route so out-and-back return stays bright).
     if (mBreadcrumbs && mBreadcrumbCount >= 2) {
         const lv_color_t crumbCol = Theme::rgb(kColCrumb);
         for (uint16_t i = 1; i < mBreadcrumbCount; ++i) {
@@ -232,7 +235,47 @@ void NavMapFace::onDraw(lv_layer_t* layer) {
         }
     }
 
-    // 4. Runner chevron anchored at (120, 148) pointing straight up.
+    // 4. Upcoming route segments on top in bright green + white direction chevrons every 30 px.
+    const lv_color_t routeCol = Theme::rgb(kColRoute);
+    const lv_color_t chevronCol = Theme::rgb(0xFFFFFF);
+    const size_t startUpcoming = (splitIdx + 1 < ptCount) ? (splitIdx + 1) : ptCount;
+    for (size_t i = startUpcoming; i < ptCount; ++i) {
+        int32_t x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        toScreen(mRoute->trackPts[i - 1].xDm, mRoute->trackPts[i - 1].yDm, x1, y1);
+        toScreen(mRoute->trackPts[i].xDm, mRoute->trackPts[i].yDm, x2, y2);
+        if ((x1 < -20 && x2 < -20) || (x1 > 260 && x2 > 260) ||
+            (y1 < -20 && y2 < -20) || (y1 > 260 && y2 > 260)) {
+            continue;
+        }
+        NavDraw::drawLine(layer, x1, y1, x2, y2, routeCol, 5);
+    }
+
+    float accumPx = 15.0f;
+    for (size_t i = startUpcoming; i < ptCount; ++i) {
+        int32_t x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        toScreen(mRoute->trackPts[i - 1].xDm, mRoute->trackPts[i - 1].yDm, x1, y1);
+        toScreen(mRoute->trackPts[i].xDm, mRoute->trackPts[i].yDm, x2, y2);
+        const float dx = static_cast<float>(x2 - x1);
+        const float dy = static_cast<float>(y2 - y1);
+        const float segLen = std::sqrt(dx * dx + dy * dy);
+        if (segLen < 1.0f) {
+            continue;
+        }
+        const float ux = dx / segLen;
+        const float uy = dy / segLen;
+        float pos = accumPx;
+        while (pos <= segLen) {
+            const int32_t px = x1 + static_cast<int32_t>(ux * pos);
+            const int32_t py = y1 + static_cast<int32_t>(uy * pos);
+            if (px >= 18 && px <= 222 && py >= 38 && py <= 184) {
+                NavDraw::drawChevron(layer, px, py, ux, uy, 5, chevronCol, 2);
+            }
+            pos += 30.0f;
+        }
+        accumPx = pos - segLen;
+    }
+
+    // 5. Runner chevron anchored at (120, 148) pointing straight up.
     const lv_color_t white = Theme::rgb(0xFFFFFF);
     const lv_color_t green = Theme::rgb(0x00FF55);
     NavDraw::drawLine(layer, kAnchorX, kAnchorY - 9, kAnchorX - 7, kAnchorY + 6, white, 4);
