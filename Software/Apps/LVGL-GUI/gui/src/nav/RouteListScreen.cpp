@@ -1,7 +1,10 @@
 #include "gui/nav/RouteListScreen.hpp"
 #include "gui/screens/ScreenManager.hpp"
+#include "gui/theme/Theme.hpp"
+#include "gui/WorkoutUi.hpp"
 
 #include <cstdio>
+#include <cstring>
 
 using Style = WheelMenu::Item::Style;
 
@@ -41,26 +44,43 @@ void RouteListScreen::rebuildItems()
 
     mItems.clear();
     mItems.resize(count + 1);
-    mTipBufs.assign((count + 1) * 24, '\0');
+    mRows.assign(count + 1, RowText{});
 
-    mItems[0] = { Style::Simple, "None (Free)" };
+    mItems[0] = { Style::Simple, "None (Free)", nullptr, Theme::font(Theme::Font::SemiBold25) };
 
     for (size_t i = 0; i < count; ++i) {
         const Nav::RouteEntry& e = lib->entry(i);
-        char* tip = &mTipBufs[(i + 1) * 24];
+        RowText& row = mRows[i + 1];
+        WorkoutUi::toText(e.name, row.text, sizeof(row.text));
+        std::memcpy(row.itemText, row.text, sizeof(row.itemText));
+
+        const lv_font_t* centerFont =
+            WorkoutUi::textWidth(row.text, Theme::font(Theme::Font::SemiBold25)) <= 196
+                ? Theme::font(Theme::Font::SemiBold25)
+                : Theme::font(Theme::Font::SemiBold20);
+        WorkoutUi::fitWidth(row.text, sizeof(row.text), centerFont, 196);
+        WorkoutUi::fitWidth(row.itemText, sizeof(row.itemText), Theme::font(Theme::Font::Medium18), 184);
+
         const float distM = static_cast<float>(e.totalDistDm) * 0.1f;
         if (imperial) {
-            std::snprintf(tip, 24, "%.1f mi", distM / 1609.344f);
+            std::snprintf(row.tip, sizeof(row.tip), "%.1f mi", distM / 1609.344f);
         } else {
-            std::snprintf(tip, 24, "%.1f km", distM / 1000.0f);
+            std::snprintf(row.tip, sizeof(row.tip), "%.1f km", distM / 1000.0f);
         }
-        mItems[i + 1].style = Style::Tip;
-        mItems[i + 1].text = e.name;
-        mItems[i + 1].tip = tip;
-        mItems[i + 1].itemTip = tip;
+        mItems[i + 1] = {
+            Style::Tip,
+            row.text,
+            row.itemText,
+            centerFont,
+            row.tip,
+            SDK::GUI::Color::TEAL
+        };
+        mItems[i + 1].itemTip = row.tip;
+        mItems[i + 1].centerTipColor = SDK::GUI::Color::WHITE;
     }
 
     mMenu = std::make_unique<WheelMenu>(mRoot, mItems.data(), static_cast<uint16_t>(mItems.size()));
+    mMenu->setCircular(mItems.size() > 1);
     mButtons = std::make_unique<Widgets::Buttons>(mRoot);
     mButtons->set(Widgets::Buttons::NONE, Widgets::Buttons::NONE,
                   Widgets::Buttons::AMBER, Widgets::Buttons::WHITE);
@@ -77,6 +97,7 @@ void RouteListScreen::onKey(uint8_t code)
             const uint16_t sel = mMenu ? mMenu->selected() : 0;
             const int16_t idx = (sel == 0) ? -1 : static_cast<int16_t>(sel - 1);
             mModel.selectRoute(idx);
+            mModel.menu().set(App::MenuNav::Root::ID_START);
             ScreenManager::instance().goTo(ScreenId::Main);
             break;
         }

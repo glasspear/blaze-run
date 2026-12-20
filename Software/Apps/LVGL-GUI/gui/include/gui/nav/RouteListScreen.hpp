@@ -24,5 +24,10 @@ private:
     std::unique_ptr<Widgets::Buttons> mButtons;
     std::unique_ptr<Widgets::Title>   mTitle;
     std::vector<WheelMenu::Item>      mItems;
-    std::vector<char>                 mTipBufs; // flat storage: 24 bytes per item
+    struct RowText {
+        char text[64];
+        char itemText[64];
+        char tip[24];
+    };
+    std::vector<RowText>              mRows;
 };
