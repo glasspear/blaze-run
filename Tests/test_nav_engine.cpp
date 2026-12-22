@@ -8,6 +8,7 @@
 #include "NavFormat.hpp"
 #include "NavRouteLoader.hpp"
 #include "Settings.hpp"
+#include "SDK/Metrics/MonotonicCounter.hpp"
 
 namespace {
 
@@ -247,6 +248,44 @@ int testNavEngineOutAndBackAndLoop() {
     return 0;
 }
 
+int testDistanceCounterPauseBeforeFirstSample() {
+    // Mirrors the Service.cpp handleSensorsData() guard:
+    // never let MonotonicCounter seat its initial odometer base while paused.
+    SDK::Metric::MonotonicCounter<float> counter;
+    counter.init();
+    counter.reset();
+
+    auto feedGpsDistance = [&](bool active, bool paused, float odometerM) {
+        if (active || (paused && counter.isValid())) {
+            counter.add(odometerM);
+        }
+    };
+
+    // Start, then pause immediately before any GpsDistance sample arrives.
+    counter.pause();
+
+    // Pre-run odometer sample arrives while paused (must be ignored until resume).
+    feedGpsDistance(false, true, 3046.59f);
+    CHECK(!counter.isValid());
+
+    // Resume and receive initial odometer base + 5477.9 m of running.
+    counter.resume();
+    feedGpsDistance(true, false, 3046.59f);
+    CHECK(counter.isValid());
+    feedGpsDistance(true, false, 3046.59f + 5477.9f);
+    CHECK(std::fabs(counter.getValueActive() - 5477.9f) < 0.01f);
+
+    // Normal mid-run pause after base is seated must still exclude paused movement.
+    counter.pause();
+    feedGpsDistance(false, true, 3046.59f + 5477.9f + 125.0f);
+    counter.resume();
+    feedGpsDistance(true, false, 3046.59f + 5477.9f + 125.0f + 100.0f);
+    CHECK(std::fabs(counter.getValueActive() - 5577.9f) < 0.01f);
+
+    ++gPassed;
+    return 0;
+}
+
 } // namespace
 
 int main() {
@@ -254,6 +293,7 @@ int main() {
     if (testUrouteDecodeAndCrc() != 0) return 1;
     if (testNavEngineCueOffCourseAndZoom() != 0) return 1;
     if (testNavEngineOutAndBackAndLoop() != 0) return 1;
-    std::printf("PASS: %d/4 NavEngine tests\n", gPassed);
+    if (testDistanceCounterPauseBeforeFirstSample() != 0) return 1;
+    std::printf("PASS: %d/5 NavEngine tests\n", gPassed);
     return 0;
 }

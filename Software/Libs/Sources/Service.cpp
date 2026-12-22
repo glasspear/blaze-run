@@ -406,7 +406,13 @@ void Service::handleSensorsData(uint16_t handle, SDK::Sensor::DataBatch& data)
     } else if (mSensorGpsDistance.matchesDriver(handle)) {
         SDK::SensorDataParser::GpsDistance parser(data[0]);
         if (parser.isDataValid()) {
-            mDistanceCounter.add(parser.getDistance());
+            // [BLAZE-RUN] Do not let MonotonicCounter seat its initial odometer
+            // base while paused (mPauseStartValue is still 0, so resume() would
+            // double-count the entire pre-run odometer reading).
+            if (mTrackState == Track::State::ACTIVE ||
+                (mTrackState == Track::State::PAUSED && mDistanceCounter.isValid())) {
+                mDistanceCounter.add(parser.getDistance());
+            }
             mGpsCatchUp.onDistance(parser.getTimestamp());
             LOG_DEBUG("Distance: %.2f m\n", parser.getDistance());
         }
