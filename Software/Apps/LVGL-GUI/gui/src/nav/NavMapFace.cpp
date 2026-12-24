@@ -11,7 +11,7 @@ using F = Theme::Font;
 namespace {
 
 constexpr int32_t kAnchorX = 120;
-constexpr int32_t kAnchorY = 148;
+constexpr int32_t kAnchorY = 134;
 constexpr float   kDegToRad = 0.017453292519943295f;
 
 // Colors (chosen for crisp ABGR2222 watch display contrast).
@@ -48,12 +48,12 @@ void drawArrowCb(lv_event_t* e) {
     }
     if (snap->offCourse) {
         const float rel = snap->returnBearingDeg - snap->headingDeg;
-        NavDraw::drawRotatedArrow(layer, 14, 14, 10, rel, Theme::rgb(0xFFAA00), 3);
+        NavDraw::drawRotatedArrow(layer, 18, 18, 14, rel, Theme::rgb(0xFFAA00), 4);
     } else {
         NavDraw::drawTurnArrow(
-            layer, 14, 14, 10,
+            layer, 18, 18, 14,
             static_cast<Nav::TurnType>(snap->nextCueType),
-            Theme::rgb(0xFFFFFF), 3);
+            Theme::rgb(0xFFFFFF), 4);
     }
 }
 
@@ -68,31 +68,31 @@ NavMapFace::NavMapFace(lv_obj_t* parent) {
     // Top status pill (zoom + remaining distance, or OFF COURSE).
     mTopBar = lv_obj_create(mRoot);
     lv_obj_remove_style_all(mTopBar);
-    lv_obj_set_pos(mTopBar, 40, 8);
-    lv_obj_set_size(mTopBar, 160, 24);
-    lv_obj_set_style_radius(mTopBar, 12, LV_PART_MAIN);
+    lv_obj_set_pos(mTopBar, 34, 6);
+    lv_obj_set_size(mTopBar, 172, 26);
+    lv_obj_set_style_radius(mTopBar, 13, LV_PART_MAIN);
     lv_obj_set_style_bg_color(mTopBar, Theme::rgb(kColHudBg), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(mTopBar, LV_OPA_80, LV_PART_MAIN);
     lv_obj_set_style_border_color(mTopBar, Theme::rgb(0x555555), LV_PART_MAIN);
     lv_obj_set_style_border_width(mTopBar, 1, LV_PART_MAIN);
-    mTopLabel = Theme::label(mTopBar, F::Regular14, "250m", 0, 3, 160);
+    mTopLabel = Theme::label(mTopBar, F::Regular16, "250m", 0, 3, 172);
 
     // Bottom turn cue overlay bar.
     mBottomBar = lv_obj_create(mRoot);
     lv_obj_remove_style_all(mBottomBar);
-    lv_obj_set_pos(mBottomBar, 18, 190);
-    lv_obj_set_size(mBottomBar, 204, 40);
-    lv_obj_set_style_radius(mBottomBar, 10, LV_PART_MAIN);
+    lv_obj_set_pos(mBottomBar, 10, 178);
+    lv_obj_set_size(mBottomBar, 220, 54);
+    lv_obj_set_style_radius(mBottomBar, 12, LV_PART_MAIN);
     lv_obj_set_style_bg_color(mBottomBar, Theme::rgb(kColHudBg), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(mBottomBar, LV_OPA_90, LV_PART_MAIN);
     lv_obj_set_style_border_color(mBottomBar, Theme::rgb(0x555555), LV_PART_MAIN);
     lv_obj_set_style_border_width(mBottomBar, 1, LV_PART_MAIN);
 
-    mArrowBox = Theme::container(mBottomBar, 6, 6, 28, 28);
+    mArrowBox = Theme::container(mBottomBar, 6, 9, 36, 36);
     lv_obj_add_event_cb(mArrowBox, &drawArrowCb, LV_EVENT_DRAW_MAIN, &mSnap);
 
-    mBottomDist = Theme::label(mBottomBar, F::Medium18, "--", 38, 2, 160, LV_TEXT_ALIGN_LEFT);
-    mBottomText = Theme::label(mBottomBar, F::Regular14, "Follow route", 38, 20, 160, LV_TEXT_ALIGN_LEFT);
+    mBottomDist = Theme::label(mBottomBar, F::SemiBold25, "--", 46, 2, 168, LV_TEXT_ALIGN_LEFT);
+    mBottomText = Theme::label(mBottomBar, F::Regular18, "Follow route", 46, 29, 168, LV_TEXT_ALIGN_LEFT);
     lv_label_set_long_mode(mBottomText, LV_LABEL_LONG_DOT);
 }
 

@@ -29,7 +29,7 @@ void TrackNavAlertScreen::build()
     lv_obj_set_style_bg_color(mRoot, Theme::rgb(bgCol), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(mRoot, LV_OPA_COVER, LV_PART_MAIN);
 
-    mArrowBox = Theme::container(mRoot, 78, 28, 84, 84);
+    mArrowBox = Theme::container(mRoot, 80, 18, 80, 80);
     lv_obj_add_event_cb(mArrowBox, &TrackNavAlertScreen::drawArrowCb, LV_EVENT_DRAW_MAIN, this);
 
     char distBuf[32];
@@ -40,9 +40,9 @@ void TrackNavAlertScreen::build()
     } else {
         std::snprintf(distBuf, sizeof(distBuf), "IN %d M", static_cast<int>(mAlert.distanceM));
     }
-    mDistLabel = Theme::label(mRoot, F::SemiBold25, distBuf, 20, 118, 200);
+    mDistLabel = Theme::label(mRoot, F::SemiBold35, distBuf, 12, 102, 216);
 
-    mPromptLabel = Theme::label(mRoot, F::Regular18, mAlert.text, 24, 154, 192);
+    mPromptLabel = Theme::label(mRoot, F::SemiBold25, mAlert.text, 16, 146, 208);
     lv_label_set_long_mode(mPromptLabel, LV_LABEL_LONG_WRAP);
 
     mButtons = std::make_unique<Widgets::Buttons>(mRoot);
@@ -95,10 +95,10 @@ void TrackNavAlertScreen::drawArrowCb(lv_event_t* e)
     }
     if (self->mAlert.isOffCourse) {
         const float rel = self->mAlert.returnBearingDeg - self->mModel.getNavSnapshot().headingDeg;
-        NavDraw::drawRotatedArrow(layer, 42, 42, 30, rel, Theme::rgb(0xFFAA00), 6);
+        NavDraw::drawRotatedArrow(layer, 40, 40, 28, rel, Theme::rgb(0xFFAA00), 6);
     } else {
         NavDraw::drawTurnArrow(
-            layer, 42, 42, 30,
+            layer, 40, 40, 28,
             static_cast<Nav::TurnType>(self->mAlert.turnType),
             Theme::rgb(0x00FFAA), 6);
     }
