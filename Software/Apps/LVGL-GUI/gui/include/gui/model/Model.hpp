@@ -248,6 +248,10 @@ public:
     Nav::AlertPayload        takePendingNavAlert() { return mPendingNavAlert; }
     void                     selectRoute(int16_t index);
     void                     setMapZoomMode(uint8_t mode);
+    bool                     hasCustomProfiles() const { return mProfiles.loaded && mProfiles.profileCount > 0; }
+    const RunProfile::ProfileSet& getProfiles() const { return mProfiles; }
+    const RunProfile::Profile*    getActiveProfile() const { return mProfiles.active(); }
+    void                          selectProfile(uint8_t idx);
 
 private:
     // Fields required for GUI <-> Service communication
@@ -328,6 +332,7 @@ private:
     const Nav::BreadcrumbPt* mNavBreadcrumbs     = nullptr;
     uint16_t                 mNavBreadcrumbCount = 0;
     Nav::AlertPayload        mPendingNavAlert    {};
+    RunProfile::ProfileSet   mProfiles           {};
     WorkoutFace     mWorkoutFace    {};
     WorkoutStepInfo mWorkoutStep    {};
     WorkoutStepInfo mWorkoutNext    {};

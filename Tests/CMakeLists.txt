@@ -20,3 +20,17 @@ target_include_directories(test_nav_engine PRIVATE
 target_compile_options(test_nav_engine PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 add_test(NAME NavEngineTests COMMAND test_nav_engine)
+
+add_executable(test_run_profile
+    test_run_profile.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Software/Libs/Sources/RunProfile.cpp
+)
+
+target_include_directories(test_run_profile PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Software/Libs/Header
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../una-sdk/Libs/Header
+)
+
+target_compile_options(test_run_profile PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+add_test(NAME RunProfileTests COMMAND test_run_profile)

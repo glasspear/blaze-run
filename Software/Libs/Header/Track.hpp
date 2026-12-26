@@ -132,6 +132,13 @@ struct Data {
     // Elevation, m (current altitude from barometer)
     float elevation    = 0.0f;
 
+    // [BLAZE-RUN] Extra metrics for configurable custom data screens.
+    uint16_t cadenceSpm = 0;
+    float    elevGainM  = 0.0f;
+    float    gradePct   = 0.0f;
+    bool     gradeValid = false;
+    uint16_t calories   = 0;
+
     bool intervalsMode = false; ///< true when the track was started in intervals mode
     bool workoutMode   = false; ///< true while a structured workout runs; WORKOUT_DATA carries its face
 

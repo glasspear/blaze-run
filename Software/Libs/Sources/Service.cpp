@@ -222,6 +222,10 @@ void Service::run()
                     handleEvent(*static_cast<CustomMessage::NavSetZoom*>(msg));
                 } break;
 
+                case CustomMessage::PROFILE_SELECT: {
+                    handleEvent(*static_cast<CustomMessage::ProfileSelect*>(msg));
+                } break;
+
                 // Sensors messages
                 case SDK::MessageType::EVENT_SENSOR_LAYER_DATA: {
                     auto event = static_cast<SDK::Message::Sensor::EventData*>(msg);
@@ -527,6 +531,9 @@ void Service::onStartGUI()
     mNavEngine.setZoomMode(static_cast<Nav::MapZoomMode>(mSettings.mapZoomMode));
     scanRoutes();
     sendRouteList();
+    // [BLAZE-RUN] Load configurable data screen profiles synced from Blaze.
+    RunProfile::loadFromFile(mKernel.fs, mProfiles);
+    SDK::send_msg<CustomMessage::ProfilesUpd>(mKernel, &mProfiles);
 }
 
 void Service::onStopGUI()
@@ -1117,6 +1124,19 @@ void Service::processTrack()
 
     // Altitude, m
     mTrackData.elevation = mAltitudeCounter.getCurrent();
+
+    // [BLAZE-RUN] Extra metrics for configurable custom data screens.
+    mTrackData.cadenceSpm = mRunningCadence.cadenceValid
+        ? static_cast<uint16_t>(mRunningCadence.cadenceSpm + 0.5f)
+        : 0;
+    mTrackData.elevGainM  = mAltitudeCounter.getAscent();
+    mTrackData.gradePct   = mGradeData.gradePct;
+    mTrackData.gradeValid = mGradeData.gradeValid;
+    const float wKg = (mProfiles.weightKg >= 20.0f && mProfiles.weightKg <= 300.0f)
+        ? mProfiles.weightKg
+        : 70.0f;
+    mTrackData.calories = static_cast<uint16_t>(
+        1.036f * wKg * (mTrackData.distance / 1000.0f) + 0.5f);
 
     // Intervals state machine - only while actively running (not paused)
     if (mIntervalsMode && mTrackState == Track::State::ACTIVE) {
@@ -2288,6 +2308,15 @@ void Service::handleEvent(const CustomMessage::RouteSelect& event)
         mNavEngine.reset(nullptr);
         SDK::send_msg<CustomMessage::RouteLoaded>(mKernel, nullptr, -1);
     }
+}
+
+void Service::handleEvent(const CustomMessage::ProfileSelect& event)
+{
+    if (mProfiles.profileCount == 0) {
+        return;
+    }
+    mProfiles.activeIndex = static_cast<uint8_t>(event.index % mProfiles.profileCount);
+    SDK::send_msg<CustomMessage::ProfilesUpd>(mKernel, &mProfiles);
 }
 
 void Service::handleEvent(const CustomMessage::NavSetZoom& event)

@@ -121,9 +121,10 @@ struct Root {
     };
 
     struct Settings {
-        // [BLAZE-RUN] Add Sounds, Vibration, and Map Zoom toggles/cycler.
+        // [BLAZE-RUN] Add Sounds, Vibration, Map Zoom, and Data Profile toggles/cyclers.
         enum Id {
             ID_ALERTS = 0, ID_RUN_ALERTS, ID_PHONE_NOTIF, ID_SOUNDS, ID_VIBRO, ID_MAP_ZOOM,
+            ID_PROFILE,
             ID_COUNT, ID_DEFAULT = ID_ALERTS
         };
 
@@ -186,9 +187,10 @@ struct Root {
 // The track screens' face lists set the order the faces show in; these values
 // only name them (ID_TRACK_PACE shows between ID_TRACK2 and ID_TRACK3).
 struct TrackView {
-    // [BLAZE-RUN] Add ID_MAP face for active route navigation.
+    // [BLAZE-RUN] Add ID_MAP and configurable custom data screen IDs.
     enum Id { ID_WORKOUT_GAUGE = 0, ID_WORKOUT_STEP, ID_WORKOUT_NEXT,
               ID_INTERVALS, ID_MAP, ID_TRACK1, ID_TRACK2, ID_TRACK3, ID_TRACK_PACE,
+              ID_CUSTOM_0, ID_CUSTOM_1, ID_CUSTOM_2, ID_CUSTOM_3,
               ID_COUNT, ID_DEFAULT = ID_WORKOUT_GAUGE };
 
     // Lap shows only in a free run, End workout only while a structured

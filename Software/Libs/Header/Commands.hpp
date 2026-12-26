@@ -17,6 +17,7 @@
 // [BLAZE-RUN]
 #include "NavEngine.hpp"
 #include "NavRouteLoader.hpp"
+#include "RunProfile.hpp"
 
 // Force 4-byte alignment for all message structures
 #pragma pack(push, 4)
@@ -53,6 +54,7 @@ namespace CustomMessage {
     constexpr SDK::MessageType::Type ROUTE_LOADED              = 0x0000001E;
     constexpr SDK::MessageType::Type NAV_DATA_UPDATE           = 0x0000001F;
     constexpr SDK::MessageType::Type NAV_ALERT                 = 0x00000020;
+    constexpr SDK::MessageType::Type PROFILES_UPDATE           = 0x00000023;
 
     // GUI --> Service
     constexpr SDK::MessageType::Type SETTINGS_SAVE         = 0x0000000A;
@@ -67,6 +69,7 @@ namespace CustomMessage {
     // [BLAZE-RUN] GUI --> Service navigation commands
     constexpr SDK::MessageType::Type ROUTE_SELECT            = 0x00000021;
     constexpr SDK::MessageType::Type NAV_SET_ZOOM            = 0x00000022;
+    constexpr SDK::MessageType::Type PROFILE_SELECT          = 0x00000024;
 
     // Service <-> GUI
     struct SettingsUpd : public SDK::MessageBase {
@@ -578,12 +581,28 @@ namespace CustomMessage {
         explicit NavSetZoom(uint8_t m) : SDK::MessageBase(NAV_SET_ZOOM), mode(m) {}
     };
 
+    struct ProfilesUpd : public SDK::MessageBase {
+        const RunProfile::ProfileSet* profiles; ///< Non-owning pointer to Service member
+        ProfilesUpd() : SDK::MessageBase(PROFILES_UPDATE), profiles(nullptr) {}
+        explicit ProfilesUpd(const RunProfile::ProfileSet* p)
+            : SDK::MessageBase(PROFILES_UPDATE), profiles(p) {}
+    };
+
+    struct ProfileSelect : public SDK::MessageBase {
+        uint8_t index;
+        ProfileSelect() : SDK::MessageBase(PROFILE_SELECT), index(0) {}
+        explicit ProfileSelect(uint8_t idx) : SDK::MessageBase(PROFILE_SELECT), index(idx) {}
+    };
+
+    static_assert(sizeof(TrackDataUpd) <= 256, "TrackDataUpd must fit a message block");
     static_assert(sizeof(RouteList) <= 256, "RouteList must fit a message block");
     static_assert(sizeof(RouteLoaded) <= 256, "RouteLoaded must fit a message block");
     static_assert(sizeof(NavDataUpd) <= 256, "NavDataUpd must fit a message block");
     static_assert(sizeof(NavAlert) <= 256, "NavAlert must fit a message block");
     static_assert(sizeof(RouteSelect) <= 256, "RouteSelect must fit a message block");
     static_assert(sizeof(NavSetZoom) <= 256, "NavSetZoom must fit a message block");
+    static_assert(sizeof(ProfilesUpd) <= 256, "ProfilesUpd must fit a message block");
+    static_assert(sizeof(ProfileSelect) <= 256, "ProfileSelect must fit a message block");
 
 } // namespace CustomMessage
 

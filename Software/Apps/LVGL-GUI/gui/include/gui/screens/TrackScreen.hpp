@@ -19,6 +19,7 @@
 #include "gui/widgets/Widgets.hpp"
 #include "gui/widgets/WorkoutFaces.hpp"
 // [BLAZE-RUN]
+#include "gui/nav/CustomDataFace.hpp"
 #include "gui/nav/NavMapFace.hpp"
 
 class TrackScreen : public Screen
@@ -123,8 +124,9 @@ private:
     std::unique_ptr<WorkoutFaceGauge> mWorkoutGauge;
     std::unique_ptr<WorkoutFaceStep>  mWorkoutStep;
     std::unique_ptr<WorkoutStepCard>  mWorkoutNext;
-    // [BLAZE-RUN] Offline route map face
+    // [BLAZE-RUN] Offline route map face & custom profile faces
     std::unique_ptr<NavMapFace>       mNavMapFace;
+    std::unique_ptr<CustomDataFace>   mCustomFaces[RunProfile::kMaxScreens];
 
     std::unique_ptr<Widgets::Buttons>         mButtons;
     std::unique_ptr<Widgets::ScrollIndicator> mIndicator;

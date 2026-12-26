@@ -724,6 +724,13 @@ bool Model::customMessageHandler(SDK::MessageBase* message)
             modelListener->onNavAlert();
         } break;
 
+        case CustomMessage::PROFILES_UPDATE: {
+            auto* msg = static_cast<CustomMessage::ProfilesUpd*>(message);
+            if (msg->profiles != nullptr) {
+                mProfiles = *msg->profiles;
+            }
+        } break;
+
         default:
             break;
     }
@@ -740,4 +747,13 @@ void Model::setMapZoomMode(uint8_t mode)
 {
     mSettings.mapZoomMode = mode <= 3 ? mode : 0;
     SDK::send_msg<CustomMessage::NavSetZoom>(mKernel, mSettings.mapZoomMode);
+}
+
+void Model::selectProfile(uint8_t idx)
+{
+    if (mProfiles.profileCount == 0) {
+        return;
+    }
+    mProfiles.activeIndex = static_cast<uint8_t>(idx % mProfiles.profileCount);
+    SDK::send_msg<CustomMessage::ProfileSelect>(mKernel, mProfiles.activeIndex);
 }

@@ -76,6 +76,9 @@ void TrackScreen::build()
     mWorkoutNext  = std::make_unique<WorkoutStepCard>(mRoot);
     // [BLAZE-RUN]
     mNavMapFace   = std::make_unique<NavMapFace>(mRoot);
+    for (uint8_t i = 0; i < RunProfile::kMaxScreens; ++i) {
+        mCustomFaces[i] = std::make_unique<CustomDataFace>(mRoot);
+    }
 }
 
 void TrackScreen::buildFaceIntervals()
@@ -162,8 +165,29 @@ void TrackScreen::buildFaceStatus()
 
 const uint16_t* TrackScreen::faces(uint16_t& count) const
 {
-    // [BLAZE-RUN] Include ID_MAP face right after the primary face when a route is armed.
+    // [BLAZE-RUN] Include ID_MAP face and custom profile data screens when loaded.
     const bool hasRoute = (mModel.getActiveRoute() != nullptr && mModel.getActiveRoute()->valid());
+    const RunProfile::Profile* prof = mModel.getActiveProfile();
+    if (prof != nullptr && prof->screenCount > 0) {
+        static uint16_t sDynamic[12];
+        uint16_t n = 0;
+        if (mMode == Mode::Workout) {
+            sDynamic[n++] = FaceId::ID_WORKOUT_GAUGE;
+            sDynamic[n++] = FaceId::ID_WORKOUT_STEP;
+            sDynamic[n++] = FaceId::ID_WORKOUT_NEXT;
+        } else if (mMode == Mode::Intervals) {
+            sDynamic[n++] = FaceId::ID_INTERVALS;
+        }
+        for (uint8_t i = 0; i < prof->screenCount && i < RunProfile::kMaxScreens; ++i) {
+            sDynamic[n++] = static_cast<uint16_t>(FaceId::ID_CUSTOM_0 + i);
+        }
+        if (hasRoute && prof->showMap) {
+            sDynamic[n++] = FaceId::ID_MAP;
+        }
+        sDynamic[n++] = FaceId::ID_TRACK3;
+        count = n;
+        return sDynamic;
+    }
 
     static const uint16_t kWorkout[] = {
         FaceId::ID_WORKOUT_GAUGE, FaceId::ID_WORKOUT_STEP, FaceId::ID_WORKOUT_NEXT,
@@ -242,6 +266,14 @@ void TrackScreen::onShow()
 
     // Set the mode before the face so that showFace() can fall back to the
     // first face the run has, and the scroll indicator count fits.
+    // [BLAZE-RUN] Configure custom profile faces before showing.
+    if (const RunProfile::Profile* prof = mModel.getActiveProfile()) {
+        for (uint8_t i = 0; i < prof->screenCount && i < RunProfile::kMaxScreens; ++i) {
+            if (mCustomFaces[i]) {
+                mCustomFaces[i]->configure(prof->screens[i]);
+            }
+        }
+    }
     const Track::Data& data = mModel.getTrackData();
     mFaceId = mModel.menu().track.get();
     updateMode(data);
@@ -309,6 +341,11 @@ void TrackScreen::showFace(uint16_t id)
     // [BLAZE-RUN]
     if (mNavMapFace) {
         setHidden(mNavMapFace->root(), id != FaceId::ID_MAP);
+    }
+    for (uint8_t i = 0; i < RunProfile::kMaxScreens; ++i) {
+        if (mCustomFaces[i]) {
+            setHidden(mCustomFaces[i]->root(), id != static_cast<uint16_t>(FaceId::ID_CUSTOM_0 + i));
+        }
     }
     mIndicator->setActive(index);
 }
@@ -411,6 +448,19 @@ void TrackScreen::onTrackData(const Track::Data& data)
     mLapPace  = Fmt::paceUnits(data.lapPace, mIsImperial);
     mLapHr    = data.avgLapHR;
     mWorkoutStep->setAverages(mLapPace, mLapHr, mHeartRateStep);
+
+    // [BLAZE-RUN] Update custom profile faces if active.
+    if (const RunProfile::Profile* prof = mModel.getActiveProfile()) {
+        uint8_t ch = 0, cm = 0, cs = 0;
+        mModel.getTime(ch, cm, cs);
+        const uint8_t bat = mModel.getBatteryLevel();
+        for (uint8_t i = 0; i < prof->screenCount && i < RunProfile::kMaxScreens; ++i) {
+            if (mCustomFaces[i]) {
+                mCustomFaces[i]->update(data, mIsImperial, mIs12Hour, ch, cm, bat,
+                                        mHrThresholds, mHrThresholdCount);
+            }
+        }
+    }
 
     // Intervals face
     if (mMode == Mode::Intervals) {

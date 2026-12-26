@@ -37,6 +37,7 @@ void MenuSettingsScreen::build()
     mItems[Menu::ID_SOUNDS]      = { Style::Toggle, "Sounds", "Sounds", &poppins_semibold_25 };
     mItems[Menu::ID_VIBRO]       = { Style::Toggle, "Vibration", "Vibration", &poppins_semibold_25 };
     mItems[Menu::ID_MAP_ZOOM]    = { Style::Tip, "Map Zoom", nullptr, &poppins_semibold_25, "Auto", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Auto" };
+    mItems[Menu::ID_PROFILE]     = { Style::Tip, "Profile", nullptr, &poppins_semibold_25, "Default", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Default" };
 
     mMenu      = std::make_unique<WheelMenu>(mRoot, mItems, Menu::ID_COUNT);
     mButtons   = std::make_unique<Widgets::Buttons>(mRoot);
@@ -87,6 +88,12 @@ void MenuSettingsScreen::onKey(uint8_t code)
                 sett.mapZoomMode = static_cast<uint8_t>((sett.mapZoomMode + 1) % 4);
                 mModel.saveSettings(sett);
                 onSettings(sett);
+            } else if (mMenu->selected() == Menu::ID_PROFILE) {
+                const RunProfile::ProfileSet& ps = mModel.getProfiles();
+                if (ps.loaded && ps.profileCount > 0) {
+                    mModel.selectProfile(static_cast<uint8_t>((ps.activeIndex + 1) % ps.profileCount));
+                    onSettings(mModel.getSettings());
+                }
             } else {
                 Settings sett = mModel.getSettings();
                 sett.phoneNotifEn = !sett.phoneNotifEn;
@@ -110,6 +117,10 @@ void MenuSettingsScreen::onSettings(const Settings& settings)
     mItems[Menu::ID_VIBRO].toggleState       = settings.vibroEn;
     mItems[Menu::ID_MAP_ZOOM].tip            = zoomTip(settings.mapZoomMode);
     mItems[Menu::ID_MAP_ZOOM].itemTip        = zoomTip(settings.mapZoomMode);
+    const RunProfile::Profile* prof          = mModel.getActiveProfile();
+    const char* profName                     = prof ? prof->name : "Default";
+    mItems[Menu::ID_PROFILE].tip             = profName;
+    mItems[Menu::ID_PROFILE].itemTip         = profName;
     mMenu->refresh();
 }
 

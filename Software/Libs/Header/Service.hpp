@@ -264,10 +264,11 @@ private:
     RunAlerts::BuzzClock mBuzzClock;  ///< When the buzzer last started, so alerts never overlap.
 
     // [BLAZE-RUN] Offline routes & turn-by-turn navigation state (heap vectors, zero stack cost).
-    Nav::RouteLibrary mRouteLibrary;
-    Nav::RouteData    mActiveRoute;
-    int16_t           mArmedRouteIndex = -1;
-    Nav::NavEngine    mNavEngine;
+    Nav::RouteLibrary      mRouteLibrary;
+    Nav::RouteData         mActiveRoute;
+    int16_t                mArmedRouteIndex = -1;
+    Nav::NavEngine         mNavEngine;
+    RunProfile::ProfileSet mProfiles {};
 
     // -- Lifecycle ------------------------------------------------------------
 
@@ -295,6 +296,7 @@ private:
     // [BLAZE-RUN]
     void handleEvent(const CustomMessage::RouteSelect& event);
     void handleEvent(const CustomMessage::NavSetZoom& event);
+    void handleEvent(const CustomMessage::ProfileSelect& event);
     void scanRoutes();
     void sendRouteList();
     void processNavigation();
