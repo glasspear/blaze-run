@@ -1,0 +1,26 @@
+{
+  "manifest_version": 1,
+  "type": [
+    "activity"
+  ],
+  "name": "Blaze Run",
+  "icon": "Resources/icon_60x60.png",
+  "binary": "BlazeRun_0.2.0.uapp",
+  "appVersion": "0.2.0",
+  "minKernelVersion": "1.4.0",
+  "requiredHardware": [
+    "GPS",
+    "HR"
+  ],
+  "description": "GPS running activity app with customizable multi-field data screens, structured workouts, run/walk intervals, heart rate and pace alerts, and offline turn-by-turn route navigation. Works standalone out of the box and pairs with the open-source Blaze desktop app for custom screen layouts and route syncing.",
+  "id": "C50AB15D9FDC197B",
+  "stravaExport": true,
+  "supportsLaps": true,
+  "supportsDistance": true,
+  "supportsTrack": true,
+  "supportsHeartbeat": true,
+  "supportsElevation": true,
+  "supportsStep": true,
+  "supportsSpeed": "pace",
+  "customMeasures": []
+}
