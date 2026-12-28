@@ -596,11 +596,13 @@ void Service::handleEvent(const CustomMessage::SettingsSave& event)
 
 void Service::handleEvent(const CustomMessage::TrackPause& /*event*/)
 {
+    mAutoPause.onManualPause();
     pauseTrack(true);
 }
 
 void Service::handleEvent(const CustomMessage::TrackResume& /*event*/)
 {
+    mAutoPause.onManualResume();
     pauseTrack(false);
 }
 
@@ -695,6 +697,18 @@ void Service::notifyLapEnd()
     backlightOn();
     playBuzzerPattern(150, 3);
     playVibroPattern(SDK::Message::RequestVibroPlay::Effect::ALERT_750MS_100);
+}
+
+void Service::notifyAutoPause(bool paused)
+{
+    backlightOn();
+    if (paused) {
+        playBuzzerPattern(120, 1);
+        playVibroPattern(SDK::Message::RequestVibroPlay::Effect::STRONG_CLICK_100);
+    } else {
+        playBuzzerPattern(100, 2, 80);
+        playVibroPattern(SDK::Message::RequestVibroPlay::Effect::DOUBLE_CLICK_100);
+    }
 }
 
 void Service::notifyNewActivity()
@@ -977,6 +991,7 @@ void Service::startTrack(std::time_t utc)
     mLapNotEmpty = false;
     mLapCarryMs = 0;
     mPausedLapUtc = 0;
+    mAutoPause.reset();
     mLapPauseCarrySec = 0;
 
     // Pace and heart-rate range alerts, with the settings at the start. Before
@@ -1093,6 +1108,23 @@ void Service::processTrack()
             mSpeedCounter.add(std::max(mSpeedFilter.getInstantSpeed(), peak));
         }
     }
+    // [BLAZE-RUN] Hysteresis-based GPS auto-pause for free runs only.
+    const bool allowAutoPause = !mIntervalsMode && !mWorkoutMode;
+    const AutoPause::Action apAction = mAutoPause.tick(
+        mSettings.autoPauseEn,
+        allowAutoPause,
+        mTrackState == Track::State::PAUSED,
+        mGps.fix,
+        mGpsSpeedValid && mGpsSpeedFresh,
+        mGpsSpeedMs);
+    if (apAction == AutoPause::Action::Pause) {
+        pauseTrack(true);
+        notifyAutoPause(true);
+    } else if (apAction == AutoPause::Action::Resume) {
+        pauseTrack(false);
+        notifyAutoPause(false);
+    }
+
     // Consumed every tick, paused or not, so a sample counts as fresh only on the
     // tick that follows it -- including the first tick after a resume.
     mGpsSpeedFresh  = false;
@@ -1345,6 +1377,7 @@ void Service::stopTrack(bool discard)
     // A lap taken in the pause that ends the run is dropped: the run ends at
     // the pause, as if it had not been taken.
     mPausedLapUtc = 0;
+    mAutoPause.reset();
 
     if (!discard && mSessionNotEmpty) {
 
@@ -1427,6 +1460,7 @@ void Service::stopTrack(bool discard)
     }
 
     mTrackState  = Track::State::INACTIVE;
+    mAutoPause.reset();
     mWorkoutMode = false;
     LOG_INFO("Track stopped. UTC: %u\n", static_cast<uint32_t>(mTimeCounter.getEndValue()));
     LOG_INFO("Time: %u / %u s\n", static_cast<uint32_t>(mTimeCounter.getValueActive()), static_cast<uint32_t>(mTimeCounter.getValueTotal()));

@@ -34,3 +34,15 @@ target_include_directories(test_run_profile PRIVATE
 target_compile_options(test_run_profile PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 add_test(NAME RunProfileTests COMMAND test_run_profile)
+
+add_executable(test_auto_pause
+    test_auto_pause.cpp
+)
+
+target_include_directories(test_auto_pause PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Software/Libs/Header
+)
+
+target_compile_options(test_auto_pause PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+add_test(NAME AutoPauseTests COMMAND test_auto_pause)

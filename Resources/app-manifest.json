@@ -12,7 +12,7 @@
     "GPS",
     "HR"
   ],
-  "description": "GPS running activity app with customizable multi-field data screens, structured workouts, run/walk intervals, heart rate and pace alerts, and offline turn-by-turn route navigation. Works standalone out of the box and pairs with the open-source Blaze desktop app for custom screen layouts and route syncing.",
+  "description": "GPS running app with custom data screens, optional auto-pause, structured workouts, run/walk intervals, heart rate and pace alerts, and offline turn-by-turn routes. Works standalone out of the box and pairs with the free Blaze desktop app (https://github.com/glasspear/blaze/releases) for custom screen layouts and route syncing.",
   "id": "C50AB15D9FDC197B",
   "stravaExport": true,
   "supportsLaps": true,

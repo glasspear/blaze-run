@@ -79,6 +79,23 @@ void TrackScreen::build()
     for (uint8_t i = 0; i < RunProfile::kMaxScreens; ++i) {
         mCustomFaces[i] = std::make_unique<CustomDataFace>(mRoot);
     }
+
+    // [BLAZE-RUN] Subtle PAUSED banner shown while auto-paused or manually paused.
+    mPauseBanner = lv_obj_create(mRoot);
+    lv_obj_set_size(mPauseBanner, 84, 20);
+    lv_obj_align(mPauseBanner, LV_ALIGN_TOP_MID, 0, 5);
+    lv_obj_set_style_bg_color(mPauseBanner, lv_color_hex(Color::YELLOW_DARK), 0);
+    lv_obj_set_style_bg_opa(mPauseBanner, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(mPauseBanner, 0, 0);
+    lv_obj_set_style_radius(mPauseBanner, 10, 0);
+    lv_obj_set_style_pad_all(mPauseBanner, 0, 0);
+    lv_obj_remove_flag(mPauseBanner, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* pLbl = lv_label_create(mPauseBanner);
+    lv_label_set_text(pLbl, "PAUSED");
+    lv_obj_set_style_text_font(pLbl, Theme::font(F::Regular14), 0);
+    lv_obj_set_style_text_color(pLbl, lv_color_hex(Color::BLACK), 0);
+    lv_obj_center(pLbl);
+    lv_obj_add_flag(mPauseBanner, LV_OBJ_FLAG_HIDDEN);
 }
 
 void TrackScreen::buildFaceIntervals()
@@ -292,6 +309,7 @@ void TrackScreen::onShow()
     memcpy(mHrThresholds, mModel.getHrThresholds(), mHrThresholdCount);
 
     onTrackData(data);
+    updatePauseBanner();
     // [BLAZE-RUN] Bind active route & initial nav snapshot.
     if (mNavMapFace) {
         mNavMapFace->setRoute(mModel.getActiveRoute());
@@ -390,6 +408,23 @@ void TrackScreen::onKey(uint8_t code)
             break;
         default:
             break;
+    }
+}
+
+void TrackScreen::onTrackState(const Track::State& /*state*/)
+{
+    updatePauseBanner();
+}
+
+void TrackScreen::updatePauseBanner()
+{
+    if (!mPauseBanner) {
+        return;
+    }
+    const bool paused = mModel.isTrackPaused();
+    setHidden(mPauseBanner, !paused);
+    if (paused) {
+        lv_obj_move_foreground(mPauseBanner);
     }
 }
 

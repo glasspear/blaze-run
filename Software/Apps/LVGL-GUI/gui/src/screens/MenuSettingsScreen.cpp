@@ -32,6 +32,7 @@ void MenuSettingsScreen::build()
 {
     mItems[Menu::ID_ALERTS]      = { Style::Simple, "Lap Alerts" };
     mItems[Menu::ID_RUN_ALERTS]  = { Style::Simple, "Run Alerts" };
+    mItems[Menu::ID_AUTO_PAUSE]  = { Style::Toggle, "Auto-Pause", "Auto-Pause", &poppins_semibold_25 };
     mItems[Menu::ID_PHONE_NOTIF] = { Style::Toggle, "Phone\nNotif.", "Phone Notif.", &poppins_semibold_25 };
     // [BLAZE-RUN] Sound, Vibration, and Map Zoom settings
     mItems[Menu::ID_SOUNDS]      = { Style::Toggle, "Sounds", "Sounds", &poppins_semibold_25 };
@@ -73,6 +74,11 @@ void MenuSettingsScreen::onKey(uint8_t code)
                 ScreenManager::instance().goTo(ScreenId::MenuAlerts);
             } else if (mMenu->selected() == Menu::ID_RUN_ALERTS) {
                 ScreenManager::instance().goTo(ScreenId::MenuRunAlerts);
+            } else if (mMenu->selected() == Menu::ID_AUTO_PAUSE) {
+                Settings sett = mModel.getSettings();
+                sett.autoPauseEn = !sett.autoPauseEn;
+                mModel.saveSettings(sett);
+                onSettings(sett);
             } else if (mMenu->selected() == Menu::ID_SOUNDS) {
                 Settings sett = mModel.getSettings();
                 sett.soundsEn = !sett.soundsEn;
@@ -111,6 +117,7 @@ void MenuSettingsScreen::onKey(uint8_t code)
 
 void MenuSettingsScreen::onSettings(const Settings& settings)
 {
+    mItems[Menu::ID_AUTO_PAUSE].toggleState  = settings.autoPauseEn;
     mItems[Menu::ID_PHONE_NOTIF].toggleState = settings.phoneNotifEn;
     // [BLAZE-RUN]
     mItems[Menu::ID_SOUNDS].toggleState      = settings.soundsEn;

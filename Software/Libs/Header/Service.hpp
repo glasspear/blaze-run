@@ -26,6 +26,7 @@
 #include "SDK/Workout/WorkoutLibrary.hpp"
 #include "SDK/Workout/WorkoutProgram.hpp"
 
+#include "AutoPause.hpp"
 #include "SettingsSerializer.hpp"
 #include "ActivitySummarySerializer.hpp"
 #include "ActivityWriter.hpp"
@@ -269,6 +270,7 @@ private:
     int16_t                mArmedRouteIndex = -1;
     Nav::NavEngine         mNavEngine;
     RunProfile::ProfileSet mProfiles {};
+    AutoPause              mAutoPause;
 
     // -- Lifecycle ------------------------------------------------------------
 
@@ -405,6 +407,7 @@ private:
     void requestAccessoryRelease();
     void notifyFirstFix();
     void notifyLapEnd();
+    void notifyAutoPause(bool paused);
     /// Tells the GUI about the lap saveLap() has just saved.
     void sendLapEnded();
     void notifyNewActivity();

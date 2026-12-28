@@ -34,6 +34,7 @@ public:
 
     // ModelListener
     void onTrackData(const Track::Data& data) override;
+    void onTrackState(const Track::State& state) override;
     void onBatteryLevel(uint8_t level) override;
     void onTime(uint8_t hour, uint8_t minute, uint8_t sec) override;
     void onLapChanged(uint8_t lapEnd) override;
@@ -128,6 +129,9 @@ private:
     std::unique_ptr<NavMapFace>       mNavMapFace;
     std::unique_ptr<CustomDataFace>   mCustomFaces[RunProfile::kMaxScreens];
 
+    void updatePauseBanner();
+
+    lv_obj_t* mPauseBanner = nullptr;
     std::unique_ptr<Widgets::Buttons>         mButtons;
     std::unique_ptr<Widgets::ScrollIndicator> mIndicator;
 
