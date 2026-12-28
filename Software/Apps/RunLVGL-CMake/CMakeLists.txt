@@ -74,8 +74,8 @@ set(GUI_COMPILE_DEFINITIONS
     # A 56 KB LVGL pool, above the SDK's 40 KB: the pool peaks at about 33 KB
     # while the Track screen, with the workout faces, and the action menu both
     # exist during a switch. The simulator's CMakeLists.txt sets the same.
-    # [BLAZE-RUN] 64 KB LVGL pool to accommodate NavMapFace + alert screens
-    "LV_MEM_SIZE=(64U*1024U)"
+    # [BLAZE-RUN] 48 KB LVGL pool (upstream peaks ~33 KB on 32-bit ARM -> ~15 KB headroom)
+    "LV_MEM_SIZE=(48U*1024U)"
 )
 # Frame timing in the syslog, one line per 100 kernel ticks (see the LVGL port).
 # For measuring, not for shipping: cmake -DRUNLVGL_FRAME_STATS=ON ...
