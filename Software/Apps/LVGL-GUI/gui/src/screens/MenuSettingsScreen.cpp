@@ -131,13 +131,18 @@ void MenuSettingsScreen::onSettings(const Settings& settings)
     mItems[Menu::ID_MAP_ZOOM].tip            = zoomTip(settings.mapZoomMode);
     mItems[Menu::ID_MAP_ZOOM].itemTip        = zoomTip(settings.mapZoomMode);
     const RunProfile::Profile* prof          = mModel.getActiveProfile();
-    const char* profName                     = prof ? prof->name : "Default";
+    const char* profName                     = prof ? prof->name : "Built-in";
     mItems[Menu::ID_PROFILE].tip             = profName;
     mItems[Menu::ID_PROFILE].itemTip         = profName;
     const char* rtLabel                      = RunProfile::runTypeLabel(static_cast<RunProfile::RunType>(settings.runType));
     mItems[Menu::ID_RUN_TYPE].tip            = rtLabel;
     mItems[Menu::ID_RUN_TYPE].itemTip        = rtLabel;
     mMenu->refresh();
+}
+
+void MenuSettingsScreen::onProfilesUpdate()
+{
+    onSettings(mModel.getSettings());
 }
 
 void MenuSettingsScreen::onGpsFix(bool acquired)

@@ -35,6 +35,8 @@ public:
     void onGpsFix(bool acquired) override;
     void onAccessoryStatus(uint8_t state, const char* name) override;
     void onWorkoutList() override;
+    void onSettings(const Settings& settings) override;
+    void onProfilesUpdate() override;
 
 protected:
     void build() override;
@@ -44,6 +46,7 @@ private:
 
     void confirm();
     void updateBackground();
+    void updateRunTypeItem();
     /// Offer today's scheduled workout, once, when the list arrives.
     void checkTodayPrompt();
 

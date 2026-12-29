@@ -728,6 +728,7 @@ bool Model::customMessageHandler(SDK::MessageBase* message)
             auto* msg = static_cast<CustomMessage::ProfilesUpd*>(message);
             if (msg->profiles != nullptr) {
                 mProfiles = *msg->profiles;
+                modelListener->onProfilesUpdate();
             }
         } break;
 

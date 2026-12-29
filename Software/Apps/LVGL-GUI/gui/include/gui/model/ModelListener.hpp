@@ -67,6 +67,7 @@ public:
     virtual void onRouteLoaded() {}
     virtual void onNavData() {}
     virtual void onNavAlert() {}
+    virtual void onProfilesUpdate() {}
 
 protected:
     Model* model;

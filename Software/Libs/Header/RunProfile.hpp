@@ -18,7 +18,7 @@ class IFileSystem;
 
 namespace RunProfile {
 
-static constexpr uint8_t kMaxProfiles = 4;
+static constexpr uint8_t kMaxProfiles = 6;
 static constexpr uint8_t kMaxScreens  = 4;
 static constexpr uint8_t kMaxFields   = 4;
 static constexpr uint8_t kMaxNameLen  = 20;

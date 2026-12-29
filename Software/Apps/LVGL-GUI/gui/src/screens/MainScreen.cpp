@@ -23,8 +23,10 @@ namespace
 // Same items and geometry as MainView::setupItems() in the TouchGFX app.
 using Style = WheelMenu::Item::Style;
 const WheelMenu::Item kItems[App::MenuNav::Root::ID_COUNT] = {
-    // ID_START: a Tip naming the workout or route when armed
+    // ID_START: a Tip naming the workout, route, or active run type when armed
     { Style::Simple, "Start", nullptr, &poppins_semibold_35 },
+    // [BLAZE-RUN] ID_RUN_TYPE: cycle profile (when synced from Blaze) or run type (standalone)
+    { Style::Tip, "Run Type", nullptr, &poppins_semibold_25, "Road", Color::WHITE, false, nullptr, {}, nullptr, {}, "Road" },
     // [BLAZE-RUN] ID_ROUTES
     { Style::Simple, "Routes" },
     // ID_WORKOUTS
@@ -68,6 +70,7 @@ void MainScreen::onShow()
     mModel.resetIdleTimer();
     onGpsFix(mModel.hasGpsFix());
     onAccessoryStatus(mModel.getAccessoryState(), "");
+    updateRunTypeItem();
     onWorkoutList();
     updateBackground();
 }
@@ -100,12 +103,40 @@ void MainScreen::onWorkoutList()
         start.tip     = RunAlerts::kRunWalkName;
         start.itemTip = "";
     } else {
-        start.style   = Style::Simple;
-        start.tip     = nullptr;
-        start.itemTip = nullptr;
+        const RunProfile::ProfileSet& ps = mModel.getProfiles();
+        const char* activeLabel = (ps.loaded && ps.profileCount > 1 && mModel.getActiveProfile())
+            ? mModel.getActiveProfile()->name
+            : RunProfile::runTypeLabel(static_cast<RunProfile::RunType>(mModel.getSettings().runType));
+        start.style   = Style::Tip;
+        start.tip     = activeLabel;
+        start.itemTip = "";
     }
     mMenu->refresh();
     checkTodayPrompt();
+}
+
+void MainScreen::updateRunTypeItem()
+{
+    const RunProfile::ProfileSet& ps = mModel.getProfiles();
+    const char* label = (ps.loaded && ps.profileCount > 1 && mModel.getActiveProfile())
+        ? mModel.getActiveProfile()->name
+        : RunProfile::runTypeLabel(static_cast<RunProfile::RunType>(mModel.getSettings().runType));
+    mItems[Menu::ID_RUN_TYPE].tip     = label;
+    mItems[Menu::ID_RUN_TYPE].itemTip = label;
+}
+
+void MainScreen::onSettings(const Settings& /*settings*/)
+{
+    updateRunTypeItem();
+    onWorkoutList();
+    updateBackground();
+}
+
+void MainScreen::onProfilesUpdate()
+{
+    updateRunTypeItem();
+    onWorkoutList();
+    updateBackground();
 }
 
 void MainScreen::checkTodayPrompt()
@@ -153,6 +184,21 @@ void MainScreen::confirm()
                 mModel.setPendingIntervalsMode(false);
                 ScreenManager::instance().goTo(ScreenId::TrackStartConfirm);
             }
+            break;
+        }
+        case Menu::ID_RUN_TYPE: {
+            const RunProfile::ProfileSet& ps = mModel.getProfiles();
+            if (ps.loaded && ps.profileCount > 1) {
+                mModel.selectProfile(static_cast<uint8_t>((ps.activeIndex + 1) % ps.profileCount));
+            } else {
+                Settings sett = mModel.getSettings();
+                sett.runType = static_cast<uint8_t>(
+                    (sett.runType + 1) % static_cast<uint8_t>(RunProfile::RunType::Count));
+                mModel.saveSettings(sett);
+            }
+            updateRunTypeItem();
+            onWorkoutList();
+            updateBackground();
             break;
         }
         case Menu::ID_ROUTES:
