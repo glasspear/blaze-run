@@ -305,6 +305,51 @@ TickEvents NavEngine::update(double latDeg, double lonDeg, float speedMps, bool 
         mSnap.zoomRadiusM = manualZoomMeters(mZoomMode);
     }
 
+    // Climb View tracking (from .uroute v2 climbs + trackElevDm).
+    const auto& climbs = mRoute->climbs;
+    mSnap.climbCount = static_cast<uint8_t>(climbs.size() > 255 ? 255 : climbs.size());
+    mSnap.onClimb = false;
+    mSnap.climbIdx = 0;
+    mSnap.climbProgressQ8 = 0;
+    mSnap.climbDistRemM = 0;
+    mSnap.climbGainRemM = 0;
+    mSnap.climbAvgGradeBp = 0;
+
+    if (!climbs.empty()) {
+        int activeOrNext = -1;
+        for (size_t i = 0; i < climbs.size(); ++i) {
+            const float endM = static_cast<float>(climbs[i].endDistDm) * 0.1f;
+            if (alongDistM <= endM) {
+                activeOrNext = static_cast<int>(i);
+                break;
+            }
+        }
+        if (activeOrNext < 0) {
+            activeOrNext = static_cast<int>(climbs.size() - 1);
+        }
+        const UrouteClimb& c = climbs[static_cast<size_t>(activeOrNext)];
+        const float startM = static_cast<float>(c.startDistDm) * 0.1f;
+        const float endM = static_cast<float>(c.endDistDm) * 0.1f;
+        const float lenM = (endM > startM) ? (endM - startM) : 1.0f;
+
+        mSnap.climbIdx = static_cast<uint8_t>(activeOrNext);
+        mSnap.climbAvgGradeBp = c.avgGradeBp;
+
+        if (alongDistM >= startM && alongDistM <= endM) {
+            mSnap.onClimb = true;
+            const float frac = (alongDistM - startM) / lenM;
+            const float remDist = endM - alongDistM;
+            mSnap.climbProgressQ8 = static_cast<uint8_t>(frac * 255.0f + 0.5f);
+            mSnap.climbDistRemM = static_cast<uint16_t>(remDist > 65535.0f ? 65535.0f : remDist);
+            const float estGainRem = static_cast<float>(c.gainM) * (1.0f - frac);
+            mSnap.climbGainRemM = static_cast<uint16_t>(estGainRem > 0.0f ? estGainRem + 0.5f : 0.0f);
+        } else if (alongDistM < startM) {
+            const float toStart = startM - alongDistM;
+            mSnap.climbDistRemM = static_cast<uint16_t>(toStart > 65535.0f ? 65535.0f : toStart);
+            mSnap.climbGainRemM = c.gainM;
+        }
+    }
+
     return ev;
 }
 

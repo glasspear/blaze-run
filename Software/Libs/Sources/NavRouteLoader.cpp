@@ -83,6 +83,8 @@ void RouteData::clear() {
     cues.clear();
     roadSegs.clear();
     roadPts.clear();
+    trackElevDm.clear();
+    climbs.clear();
 }
 
 bool RouteData::loadFromMemory(const uint8_t* data, size_t len) {
@@ -134,6 +136,20 @@ bool RouteData::loadFromMemory(const uint8_t* data, size_t len) {
         roadPts.resize(hdr.numRoadPts);
         const size_t ptBytes = static_cast<size_t>(hdr.numRoadPts) * sizeof(UrouteRoadPt);
         std::memcpy(roadPts.data(), data + off, ptBytes);
+        off += ptBytes;
+    }
+
+    if (hdr.version >= 2 && (hdr.flags & kFlagHasElevation) != 0 && hdr.numTrackPts > 0) {
+        trackElevDm.resize(hdr.numTrackPts);
+        const size_t elevBytes = static_cast<size_t>(hdr.numTrackPts) * sizeof(int16_t);
+        std::memcpy(trackElevDm.data(), data + off, elevBytes);
+        off += elevBytes;
+    }
+
+    if (hdr.version >= 2 && hdr.numClimbs > 0) {
+        climbs.resize(hdr.numClimbs);
+        const size_t climbBytes = static_cast<size_t>(hdr.numClimbs) * sizeof(UrouteClimb);
+        std::memcpy(climbs.data(), data + off, climbBytes);
     }
 
     return true;

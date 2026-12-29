@@ -76,6 +76,7 @@ void TrackScreen::build()
     mWorkoutNext  = std::make_unique<WorkoutStepCard>(mRoot);
     // [BLAZE-RUN]
     mNavMapFace   = std::make_unique<NavMapFace>(mRoot);
+    mNavClimbFace = std::make_unique<NavClimbFace>(mRoot);
     for (uint8_t i = 0; i < RunProfile::kMaxScreens; ++i) {
         mCustomFaces[i] = std::make_unique<CustomDataFace>(mRoot);
     }
@@ -184,9 +185,10 @@ const uint16_t* TrackScreen::faces(uint16_t& count) const
 {
     // [BLAZE-RUN] Include ID_MAP face and custom profile data screens when loaded.
     const bool hasRoute = (mModel.getActiveRoute() != nullptr && mModel.getActiveRoute()->valid());
+    const bool hasClimbs = hasRoute && !mModel.getActiveRoute()->climbs.empty();
     const RunProfile::Profile* prof = mModel.getActiveProfile();
     if (prof != nullptr && prof->screenCount > 0) {
-        static uint16_t sDynamic[12];
+        static uint16_t sDynamic[14];
         uint16_t n = 0;
         if (mMode == Mode::Workout) {
             sDynamic[n++] = FaceId::ID_WORKOUT_GAUGE;
@@ -201,46 +203,67 @@ const uint16_t* TrackScreen::faces(uint16_t& count) const
         if (hasRoute && prof->showMap) {
             sDynamic[n++] = FaceId::ID_MAP;
         }
+        if (hasClimbs) {
+            sDynamic[n++] = FaceId::ID_CLIMB;
+        }
         sDynamic[n++] = FaceId::ID_TRACK3;
         count = n;
         return sDynamic;
+    }
+
+    if (hasRoute) {
+        static uint16_t sRouteFallback[10];
+        uint16_t n = 0;
+        if (mMode == Mode::Workout) {
+            sRouteFallback[n++] = FaceId::ID_WORKOUT_GAUGE;
+            sRouteFallback[n++] = FaceId::ID_MAP;
+            if (hasClimbs) sRouteFallback[n++] = FaceId::ID_CLIMB;
+            sRouteFallback[n++] = FaceId::ID_WORKOUT_STEP;
+            sRouteFallback[n++] = FaceId::ID_WORKOUT_NEXT;
+            sRouteFallback[n++] = FaceId::ID_TRACK1;
+            sRouteFallback[n++] = FaceId::ID_TRACK2;
+            sRouteFallback[n++] = FaceId::ID_TRACK_PACE;
+            sRouteFallback[n++] = FaceId::ID_TRACK3;
+        } else if (mMode == Mode::Intervals) {
+            sRouteFallback[n++] = FaceId::ID_INTERVALS;
+            sRouteFallback[n++] = FaceId::ID_MAP;
+            if (hasClimbs) sRouteFallback[n++] = FaceId::ID_CLIMB;
+            sRouteFallback[n++] = FaceId::ID_TRACK1;
+            sRouteFallback[n++] = FaceId::ID_TRACK2;
+            sRouteFallback[n++] = FaceId::ID_TRACK_PACE;
+            sRouteFallback[n++] = FaceId::ID_TRACK3;
+        } else {
+            sRouteFallback[n++] = FaceId::ID_TRACK1;
+            sRouteFallback[n++] = FaceId::ID_MAP;
+            if (hasClimbs) sRouteFallback[n++] = FaceId::ID_CLIMB;
+            sRouteFallback[n++] = FaceId::ID_TRACK2;
+            sRouteFallback[n++] = FaceId::ID_TRACK_PACE;
+            sRouteFallback[n++] = FaceId::ID_TRACK3;
+        }
+        count = n;
+        return sRouteFallback;
     }
 
     static const uint16_t kWorkout[] = {
         FaceId::ID_WORKOUT_GAUGE, FaceId::ID_WORKOUT_STEP, FaceId::ID_WORKOUT_NEXT,
         FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
     };
-    static const uint16_t kWorkoutMap[] = {
-        FaceId::ID_WORKOUT_GAUGE, FaceId::ID_MAP, FaceId::ID_WORKOUT_STEP, FaceId::ID_WORKOUT_NEXT,
-        FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
-    };
     static const uint16_t kIntervals[] = {
         FaceId::ID_INTERVALS, FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE,
         FaceId::ID_TRACK3,
     };
-    static const uint16_t kIntervalsMap[] = {
-        FaceId::ID_INTERVALS, FaceId::ID_MAP, FaceId::ID_TRACK1, FaceId::ID_TRACK2,
-        FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
-    };
     static const uint16_t kFree[] = {
         FaceId::ID_TRACK1, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE, FaceId::ID_TRACK3,
-    };
-    static const uint16_t kFreeMap[] = {
-        FaceId::ID_TRACK1, FaceId::ID_MAP, FaceId::ID_TRACK2, FaceId::ID_TRACK_PACE,
-        FaceId::ID_TRACK3,
     };
 
     switch (mMode) {
         case Mode::Workout:
-            if (hasRoute) { count = sizeof(kWorkoutMap) / sizeof(kWorkoutMap[0]); return kWorkoutMap; }
             count = sizeof(kWorkout) / sizeof(kWorkout[0]);
             return kWorkout;
         case Mode::Intervals:
-            if (hasRoute) { count = sizeof(kIntervalsMap) / sizeof(kIntervalsMap[0]); return kIntervalsMap; }
             count = sizeof(kIntervals) / sizeof(kIntervals[0]);
             return kIntervals;
         default:
-            if (hasRoute) { count = sizeof(kFreeMap) / sizeof(kFreeMap[0]); return kFreeMap; }
             count = sizeof(kFree) / sizeof(kFree[0]);
             return kFree;
     }
@@ -313,6 +336,9 @@ void TrackScreen::onShow()
     // [BLAZE-RUN] Bind active route & initial nav snapshot.
     if (mNavMapFace) {
         mNavMapFace->setRoute(mModel.getActiveRoute());
+        if (mNavClimbFace) {
+            mNavClimbFace->setRoute(mModel.getActiveRoute());
+        }
         onNavData();
     }
     setWorkoutStep(mModel.getWorkoutStep(false));
@@ -359,6 +385,9 @@ void TrackScreen::showFace(uint16_t id)
     // [BLAZE-RUN]
     if (mNavMapFace) {
         setHidden(mNavMapFace->root(), id != FaceId::ID_MAP);
+    }
+    if (mNavClimbFace) {
+        setHidden(mNavClimbFace->root(), id != FaceId::ID_CLIMB);
     }
     for (uint8_t i = 0; i < RunProfile::kMaxScreens; ++i) {
         if (mCustomFaces[i]) {
@@ -666,6 +695,9 @@ void TrackScreen::onNavData()
             mModel.getNavBreadcrumbs(),
             mModel.getNavBreadcrumbCount(),
             mIsImperial);
+    }
+    if (mNavClimbFace) {
+        mNavClimbFace->setNavData(mModel.getNavSnapshot(), mIsImperial);
     }
 }
 

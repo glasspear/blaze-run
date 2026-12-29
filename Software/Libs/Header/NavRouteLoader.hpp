@@ -42,6 +42,8 @@ struct RouteData {
     std::vector<UrouteCue>      cues;
     std::vector<UrouteRoadSeg>  roadSegs;
     std::vector<UrouteRoadPt>   roadPts;
+    std::vector<int16_t>        trackElevDm;
+    std::vector<UrouteClimb>    climbs;
 
     bool valid() const { return trackPts.size() >= 2; }
     void clear();

@@ -21,6 +21,7 @@
 // [BLAZE-RUN]
 #include "gui/nav/CustomDataFace.hpp"
 #include "gui/nav/NavMapFace.hpp"
+#include "gui/nav/NavClimbFace.hpp"
 
 class TrackScreen : public Screen
 {
@@ -125,8 +126,9 @@ private:
     std::unique_ptr<WorkoutFaceGauge> mWorkoutGauge;
     std::unique_ptr<WorkoutFaceStep>  mWorkoutStep;
     std::unique_ptr<WorkoutStepCard>  mWorkoutNext;
-    // [BLAZE-RUN] Offline route map face & custom profile faces
+    // [BLAZE-RUN] Offline route map face, Climb View face & custom profile faces
     std::unique_ptr<NavMapFace>       mNavMapFace;
+    std::unique_ptr<NavClimbFace>     mNavClimbFace;
     std::unique_ptr<CustomDataFace>   mCustomFaces[RunProfile::kMaxScreens];
 
     void updatePauseBanner();

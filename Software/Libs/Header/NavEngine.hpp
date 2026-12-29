@@ -28,6 +28,13 @@ struct Snapshot {
     uint16_t nextCueIdx;
     uint16_t routeIdx;
     bool     hasNextCue;
+    uint8_t  climbIdx;         ///< 0-based index of active or next climb
+    uint8_t  climbCount;       ///< Total climbs on route
+    bool     onClimb;          ///< True when inside [startDist, endDist]
+    uint8_t  climbProgressQ8;  ///< 0..255 progress along active climb
+    uint16_t climbDistRemM;    ///< Distance to summit (or climb start if approaching)
+    uint16_t climbGainRemM;    ///< Vertical gain remaining to summit (m)
+    int16_t  climbAvgGradeBp;  ///< Average grade of active/next climb (basis points, 0.01%)
     char     nextCueText[48];
 };
 

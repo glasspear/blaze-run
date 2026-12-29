@@ -11,6 +11,8 @@ static constexpr uint16_t kMaxTrackPts       = 4096;
 static constexpr uint16_t kMaxCues           = 256;
 static constexpr uint16_t kMaxRoadSegs       = 1024;
 static constexpr uint16_t kMaxRoadPts        = 8192;
+static constexpr uint16_t kMaxClimbs         = 32;
+static constexpr int16_t  kInvalidElevDm     = -32768;
 static constexpr double   kDmPerE7Deg        = 0.1113194908;
 
 static constexpr uint16_t kFlagHasOsmRoads     = 1u << 0;
@@ -56,7 +58,7 @@ struct UrouteHeader {
     int32_t  originLatE7;
     int32_t  originLonE7;
     uint16_t cosLatQ15;
-    uint16_t reserved0;
+    uint16_t numClimbs;
     uint32_t totalDistDm;
     uint16_t ascentM;
     uint16_t descentM;
@@ -99,6 +101,15 @@ struct UrouteRoadPt {
     int32_t yDm;
 };
 
+struct UrouteClimb {
+    uint16_t startIdx;
+    uint16_t endIdx;
+    uint32_t startDistDm;
+    uint32_t endDistDm;
+    uint16_t gainM;
+    int16_t  avgGradeBp;
+};
+
 #pragma pack(pop)
 
 static_assert(sizeof(UrouteHeader) == 64, "UrouteHeader must be 64 bytes");
@@ -106,6 +117,7 @@ static_assert(sizeof(UrouteTrackPt) == 12, "UrouteTrackPt must be 12 bytes");
 static_assert(sizeof(UrouteCue) == 64, "UrouteCue must be 64 bytes");
 static_assert(sizeof(UrouteRoadSeg) == 24, "UrouteRoadSeg must be 24 bytes");
 static_assert(sizeof(UrouteRoadPt) == 8, "UrouteRoadPt must be 8 bytes");
+static_assert(sizeof(UrouteClimb) == 16, "UrouteClimb must be 16 bytes");
 
 inline uint32_t crc32Update(uint32_t crc, const uint8_t* data, size_t len) {
     for (size_t i = 0; i < len; ++i) {
@@ -127,13 +139,16 @@ inline bool isValidHeader(const UrouteHeader& h) {
         h.magic[2] != kMagic[2] || h.magic[3] != kMagic[3]) {
         return false;
     }
-    if (h.version != kFormatVersion) {
+    if (h.version != 1 && h.version != 2) {
         return false;
     }
     if (h.numTrackPts < 2 || h.numTrackPts > kMaxTrackPts) {
         return false;
     }
     if (h.numCues > kMaxCues || h.numRoadSegs > kMaxRoadSegs || h.numRoadPts > kMaxRoadPts) {
+        return false;
+    }
+    if (h.version >= 2 && h.numClimbs > kMaxClimbs) {
         return false;
     }
     if (h.cosLatQ15 == 0 || h.cosLatQ15 > 32768) {
@@ -143,11 +158,19 @@ inline bool isValidHeader(const UrouteHeader& h) {
 }
 
 inline size_t expectedFileSize(const UrouteHeader& h) {
+    const size_t elevBytes = (h.version >= 2 && (h.flags & kFlagHasElevation) != 0)
+        ? static_cast<size_t>(h.numTrackPts) * sizeof(int16_t)
+        : 0u;
+    const size_t climbBytes = (h.version >= 2)
+        ? static_cast<size_t>(h.numClimbs) * sizeof(UrouteClimb)
+        : 0u;
     return sizeof(UrouteHeader)
         + static_cast<size_t>(h.numTrackPts) * sizeof(UrouteTrackPt)
         + static_cast<size_t>(h.numCues) * sizeof(UrouteCue)
         + static_cast<size_t>(h.numRoadSegs) * sizeof(UrouteRoadSeg)
         + static_cast<size_t>(h.numRoadPts) * sizeof(UrouteRoadPt)
+        + elevBytes
+        + climbBytes
         + 4u;
 }
 
