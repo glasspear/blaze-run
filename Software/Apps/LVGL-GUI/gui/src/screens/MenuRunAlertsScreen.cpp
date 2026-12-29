@@ -19,12 +19,38 @@ MenuRunAlertsScreen::MenuRunAlertsScreen(Model& model)
 {
 }
 
+namespace {
+uint8_t nextFuelMin(uint8_t cur)
+{
+    static constexpr uint8_t kSteps[] = { 0, 20, 30, 40, 45, 60 };
+    for (size_t i = 0; i < sizeof(kSteps); ++i) {
+        if (kSteps[i] == cur) {
+            return kSteps[(i + 1) % sizeof(kSteps)];
+        }
+    }
+    return 30;
+}
+
+uint8_t nextDrinkMin(uint8_t cur)
+{
+    static constexpr uint8_t kSteps[] = { 0, 15, 20, 30, 45 };
+    for (size_t i = 0; i < sizeof(kSteps); ++i) {
+        if (kSteps[i] == cur) {
+            return kSteps[(i + 1) % sizeof(kSteps)];
+        }
+    }
+    return 20;
+}
+} // namespace
+
 void MenuRunAlertsScreen::build()
 {
     mItems[Menu::ID_RUN_WALK]   = { Style::Tip, "Run/Walk",   nullptr, &poppins_semibold_30, mRunWalkTip };
     mItems[Menu::ID_PACE]       = { Style::Tip, "Pace",       nullptr, &poppins_semibold_30, mPaceTip };
     mItems[Menu::ID_HEART_RATE] = { Style::Tip, "Heart Rate", nullptr, &poppins_semibold_30, mHrTip };
     mItems[Menu::ID_BACK_IN]    = { Style::Toggle, "Back in\nRange", "Back in Range", &poppins_semibold_25 };
+    mItems[Menu::ID_FUEL]       = { Style::Tip, "Fuel",       nullptr, &poppins_semibold_30, mFuelTip };
+    mItems[Menu::ID_DRINK]      = { Style::Tip, "Drink",      nullptr, &poppins_semibold_30, mDrinkTip };
 
     mMenu      = std::make_unique<WheelMenu>(mRoot, mItems, Menu::ID_COUNT);
     mButtons   = std::make_unique<Widgets::Buttons>(mRoot);
@@ -60,6 +86,20 @@ void MenuRunAlertsScreen::onKey(uint8_t code)
                 case Menu::ID_RUN_WALK:   ScreenManager::instance().goTo(ScreenId::MenuRunWalk); break;
                 case Menu::ID_PACE:       ScreenManager::instance().goTo(ScreenId::MenuRunPace); break;
                 case Menu::ID_HEART_RATE: ScreenManager::instance().goTo(ScreenId::MenuRunHr);   break;
+                case Menu::ID_FUEL: {
+                    Settings sett = mModel.getSettings();
+                    sett.runAlerts.fuelMin = nextFuelMin(sett.runAlerts.fuelMin);
+                    mModel.saveSettings(sett);
+                    onSettings(sett);
+                    break;
+                }
+                case Menu::ID_DRINK: {
+                    Settings sett = mModel.getSettings();
+                    sett.runAlerts.drinkMin = nextDrinkMin(sett.runAlerts.drinkMin);
+                    mModel.saveSettings(sett);
+                    onSettings(sett);
+                    break;
+                }
                 default: {
                     Settings sett = mModel.getSettings();
                     sett.runAlerts.backInTap = !sett.runAlerts.backInTap;
@@ -99,6 +139,21 @@ void MenuRunAlertsScreen::onSettings(const Settings& settings)
     mItems[Menu::ID_HEART_RATE].tipColor = hrOn ? Color::YELLOW_DARK : Color::TEAL;
 
     mItems[Menu::ID_BACK_IN].toggleState = ra.backInTap;
+
+    if (ra.fuelMin > 0) {
+        snprintf(mFuelTip, sizeof(mFuelTip), "%u min", static_cast<unsigned>(ra.fuelMin));
+    } else {
+        snprintf(mFuelTip, sizeof(mFuelTip), "OFF");
+    }
+    mItems[Menu::ID_FUEL].tipColor = ra.fuelMin > 0 ? Color::YELLOW_DARK : Color::TEAL;
+
+    if (ra.drinkMin > 0) {
+        snprintf(mDrinkTip, sizeof(mDrinkTip), "%u min", static_cast<unsigned>(ra.drinkMin));
+    } else {
+        snprintf(mDrinkTip, sizeof(mDrinkTip), "OFF");
+    }
+    mItems[Menu::ID_DRINK].tipColor = ra.drinkMin > 0 ? Color::YELLOW_DARK : Color::TEAL;
+
     mMenu->refresh();
 }
 

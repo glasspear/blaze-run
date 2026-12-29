@@ -70,6 +70,14 @@ static void loadRunAlerts(const SDK::JsonStreamReader& reader, Settings::RunAler
     reader.get("run_alerts.hr_high",            high);
     reader.get("run_alerts.hr_low",             low);
     reader.get("run_alerts.back_in_tap",        out.backInTap);
+    uint64_t fuelMin = 0;
+    uint64_t drinkMin = 0;
+    if (reader.get("run_alerts.fuel_min", fuelMin) && fuelMin <= 180) {
+        out.fuelMin = static_cast<uint8_t>(fuelMin);
+    }
+    if (reader.get("run_alerts.drink_min", drinkMin) && drinkMin <= 180) {
+        out.drinkMin = static_cast<uint8_t>(drinkMin);
+    }
 
     const auto timeOk = [](uint64_t s) { return s >= RA::kRunWalkMinSec && s <= RA::kRunWalkMaxSec; };
     // Written so that a NaN fails it too.
@@ -163,6 +171,8 @@ bool SettingsSerializer::save(const Settings &settings)
     writer.add("hr_high",            settings.runAlerts.hrHighBpm);
     writer.add("hr_low",             settings.runAlerts.hrLowBpm);
     writer.add("back_in_tap",        settings.runAlerts.backInTap);
+    writer.add("fuel_min",           settings.runAlerts.fuelMin);
+    writer.add("drink_min",          settings.runAlerts.drinkMin);
     writer.endMap();
 
     writer.endMap();

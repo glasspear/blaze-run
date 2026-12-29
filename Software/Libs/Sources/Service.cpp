@@ -1035,6 +1035,8 @@ void Service::startTrack(std::time_t utc)
     mPausedLapUtc = 0;
     mAutoPause.reset();
     mLapPauseCarrySec = 0;
+    mNextFuelSec  = mSettings.runAlerts.fuelMin > 0 ? static_cast<uint32_t>(mSettings.runAlerts.fuelMin) * 60u : 0u;
+    mNextDrinkSec = mSettings.runAlerts.drinkMin > 0 ? static_cast<uint32_t>(mSettings.runAlerts.drinkMin) * 60u : 0u;
 
     // Pace and heart-rate range alerts, with the settings at the start. Before
     // the workout starts: its first step sets the alerts' first segment.
@@ -1120,6 +1122,36 @@ void Service::processTrack()
     // Time, s
     mTrackData.totalTime = mTimeCounter.getValueActive();
     mTrackData.lapTime = mTimeCounter.getLapValueActive();
+
+    // [BLAZE-RUN] Fuel & hydration interval reminders (active running time).
+    if (mTrackState == Track::State::ACTIVE) {
+        const uint32_t activeSec = static_cast<uint32_t>(mTrackData.totalTime);
+        if (mNextFuelSec > 0 && activeSec >= mNextFuelSec) {
+            const uint32_t intervalSec = static_cast<uint32_t>(mSettings.runAlerts.fuelMin) * 60u;
+            mNextFuelSec += (intervalSec > 0 ? intervalSec : 1800u);
+            Nav::AlertPayload alert {};
+            alert.isOffCourse = false;
+            alert.turnType = static_cast<uint8_t>(Nav::TurnType::Info);
+            alert.distanceM = 0.0f;
+            std::snprintf(alert.text, sizeof(alert.text), "Fuel now");
+            playVibroPattern(SDK::Message::RequestVibroPlay::Effect::STRONG_BUZZ_100, 2, 160);
+            playBuzzerPattern(100, 1);
+            backlightOn();
+            SDK::send_msg<CustomMessage::NavAlert>(mKernel, alert);
+        } else if (mNextDrinkSec > 0 && activeSec >= mNextDrinkSec) {
+            const uint32_t intervalSec = static_cast<uint32_t>(mSettings.runAlerts.drinkMin) * 60u;
+            mNextDrinkSec += (intervalSec > 0 ? intervalSec : 1200u);
+            Nav::AlertPayload alert {};
+            alert.isOffCourse = false;
+            alert.turnType = static_cast<uint8_t>(Nav::TurnType::Water);
+            alert.distanceM = 0.0f;
+            std::snprintf(alert.text, sizeof(alert.text), "Drink water");
+            playVibroPattern(SDK::Message::RequestVibroPlay::Effect::STRONG_CLICK_100, 2, 140);
+            playBuzzerPattern(80, 1);
+            backlightOn();
+            SDK::send_msg<CustomMessage::NavAlert>(mKernel, alert);
+        }
+    }
 
     // Distance, m
     mTrackData.distance = mDistanceCounter.getValueActive();

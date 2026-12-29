@@ -132,7 +132,7 @@ struct Root {
         // Back in Range toggle. The pickers' rules are RunAlerts.hpp's.
         struct RunAlerts {
             enum Id {
-                ID_RUN_WALK = 0, ID_PACE, ID_HEART_RATE, ID_BACK_IN,
+                ID_RUN_WALK = 0, ID_PACE, ID_HEART_RATE, ID_BACK_IN, ID_FUEL, ID_DRINK,
                 ID_COUNT, ID_DEFAULT = ID_RUN_WALK
             };
 

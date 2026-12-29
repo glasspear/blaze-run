@@ -109,6 +109,8 @@ struct Settings {
         uint8_t  hrHighBpm        = 0;      ///< HR High, bpm. 0 - Off
         uint8_t  hrLowBpm         = 0;      ///< HR Low, bpm. 0 - Off
         bool     backInTap        = false;  ///< A vibration tap on coming back in range (pace and HR).
+        uint8_t  fuelMin          = 0;      ///< [BLAZE-RUN] Fuel reminder interval, min (0 = Off).
+        uint8_t  drinkMin         = 0;      ///< [BLAZE-RUN] Drink reminder interval, min (0 = Off).
     };
 
 

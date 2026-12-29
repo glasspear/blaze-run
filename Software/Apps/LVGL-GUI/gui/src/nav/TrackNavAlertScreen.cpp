@@ -35,6 +35,8 @@ void TrackNavAlertScreen::build()
     char distBuf[32];
     if (mAlert.isOffCourse) {
         std::snprintf(distBuf, sizeof(distBuf), "OFF COURSE");
+    } else if (mAlert.distanceM <= 0.5f) {
+        std::snprintf(distBuf, sizeof(distBuf), "REMINDER");
     } else if (mModel.isUnitsImperial()) {
         std::snprintf(distBuf, sizeof(distBuf), "IN %d FT", static_cast<int>(mAlert.distanceM * 3.28084f));
     } else {

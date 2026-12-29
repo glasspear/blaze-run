@@ -271,6 +271,8 @@ private:
     Nav::NavEngine         mNavEngine;
     RunProfile::ProfileSet mProfiles {};
     AutoPause              mAutoPause;
+    uint32_t               mNextFuelSec = 0;
+    uint32_t               mNextDrinkSec = 0;
 
     // -- Lifecycle ------------------------------------------------------------
 

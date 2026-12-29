@@ -39,6 +39,8 @@ private:
     char mRunWalkTip[8] = "";
     char mPaceTip[16]   = "";
     char mHrTip[16]     = "";
+    char mFuelTip[12]   = "";
+    char mDrinkTip[12]  = "";
 
     std::unique_ptr<Widgets::Title>           mTitle;
     std::unique_ptr<Widgets::SensorStatusRow> mSensorRow;
