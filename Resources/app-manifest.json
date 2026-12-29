@@ -5,8 +5,8 @@
   ],
   "name": "Blaze Run",
   "icon": "Resources/icon_60x60.png",
-  "binary": "BlazeRun_0.2.2.uapp",
-  "appVersion": "0.2.2",
+  "binary": "BlazeRun_0.2.3.uapp",
+  "appVersion": "0.2.3",
   "minKernelVersion": "1.4.0",
   "requiredHardware": [
     "GPS",
