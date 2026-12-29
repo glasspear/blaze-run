@@ -23,9 +23,19 @@ int main()
             {
                 "id": "trail",
                 "name": "Trail Run",
+                "run_type": "trail",
                 "show_map": true,
                 "screens": [
                     { "layout": 4, "fields": ["pace", "elev_gain", "grade", "distance"] }
+                ]
+            },
+            {
+                "id": "treadmill",
+                "name": "Treadmill",
+                "run_type": "treadmill",
+                "show_map": false,
+                "screens": [
+                    { "layout": 2, "fields": ["timer", "hr"] }
                 ]
             }
         ]
@@ -34,19 +44,30 @@ int main()
     RunProfile::ProfileSet ps;
     assert(RunProfile::loadFromMemory(sample, std::strlen(sample), ps));
     assert(ps.loaded);
-    assert(ps.profileCount == 2);
+    assert(ps.profileCount == 3);
     assert(ps.activeIndex == 1);
     assert(ps.weightKg > 73.0f && ps.weightKg < 74.0f);
 
     const RunProfile::Profile* active = ps.active();
     assert(active != nullptr);
     assert(std::strcmp(active->name, "Trail Run") == 0);
+    assert(active->runType == RunProfile::RunType::Trail);
+    assert(RunProfile::runTypeUsesGps(active->runType));
+    assert(RunProfile::runTypeFitSubSport(active->runType) == 3);
     assert(active->showMap);
     assert(active->screenCount == 1);
     assert(active->screens[0].layout == 4);
     assert(active->screens[0].fields[1] == RunProfile::FieldId::ElevGain);
     assert(active->screens[0].fields[2] == RunProfile::FieldId::Grade);
     assert(std::strcmp(RunProfile::fieldLabel(RunProfile::FieldId::ElevGain), "Elev Gain") == 0);
+
+    assert(ps.profiles[0].runType == RunProfile::RunType::Road);
+    assert(RunProfile::runTypeFitSubSport(ps.profiles[0].runType) == 0);
+    assert(ps.profiles[2].runType == RunProfile::RunType::Treadmill);
+    assert(!RunProfile::runTypeUsesGps(ps.profiles[2].runType));
+    assert(RunProfile::runTypeFitSubSport(ps.profiles[2].runType) == 1);
+    assert(RunProfile::runTypeFitSubSport(RunProfile::RunType::Track) == 4);
+    assert(std::strcmp(RunProfile::runTypeLabel(RunProfile::RunType::Treadmill), "Treadmill") == 0);
 
     // Invalid / empty JSON fails cleanly.
     RunProfile::ProfileSet empty;

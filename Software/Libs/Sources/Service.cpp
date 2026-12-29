@@ -314,8 +314,41 @@ void Service::run()
     }
 }
 
+bool Service::isGpsEnabled() const
+{
+    return RunProfile::runTypeUsesGps(static_cast<RunProfile::RunType>(mSettings.runType));
+}
+
+void Service::syncGpsForRunType()
+{
+    if (!isGpsEnabled()) {
+        mGpsWanted = false;
+        mSensorGpsLocation.disconnect();
+        mSensorGpsSpeed.disconnect();
+        mSensorGpsDistance.disconnect();
+        mGps.fix = false;
+        if (mPreviousGpsFixState) {
+            mPreviousGpsFixState = false;
+            SDK::send_msg<CustomMessage::GpsFix>(mKernel, false);
+        }
+        return;
+    }
+
+    if (mGuiStarted) {
+        mGpsWanted = true;
+        connectGps();
+        if (mIsSensorsConnected) {
+            if (!mSensorGpsSpeed.isConnected())    { mSensorGpsSpeed.connect(); }
+            if (!mSensorGpsDistance.isConnected()) { mSensorGpsDistance.connect(); }
+        }
+    }
+}
+
 void Service::connectGps()
 {
+    if (!isGpsEnabled()) {
+        return;
+    }
     if (!mSensorGpsLocation.isConnected()) {
         LOG_DEBUG("Connect to GPS sensor...\n");
         mSensorGpsLocation.connect();
@@ -330,8 +363,10 @@ void Service::connectSensors()
     // session. Already-connected sensors are skipped, so there is no churn.
     if (!mSensorBatteryLevel.isConnected())   { mSensorBatteryLevel.connect(); }
     if (!mSensorBatteryMetrics.isConnected()) { mSensorBatteryMetrics.connect(); }
-    if (!mSensorGpsSpeed.isConnected())       { mSensorGpsSpeed.connect(); }
-    if (!mSensorGpsDistance.isConnected())    { mSensorGpsDistance.connect(); }
+    if (isGpsEnabled()) {
+        if (!mSensorGpsSpeed.isConnected())    { mSensorGpsSpeed.connect(); }
+        if (!mSensorGpsDistance.isConnected()) { mSensorGpsDistance.connect(); }
+    }
     if (!mSensorPressure.isConnected())       { mSensorPressure.connect(); }
     if (!mSensorHr.isConnected())             { mSensorHr.connect(); }
     if (!mSensorFusion.isConnected())         { mSensorFusion.connect(); }
@@ -508,18 +543,26 @@ void Service::onStartGUI()
     setCapabilities();
     requestAccessoryPrepare();   // pre-warm external HR while on the pre-activity screen
 
+    // [BLAZE-RUN] Load configurable data screen profiles before deciding whether to wake GPS.
+    RunProfile::loadFromFile(mKernel.fs, mProfiles);
+
     // GPS stays wanted from the pre-activity screen until the activity ends
     // (cleared in disconnect()), so the run() loop keeps it connected during the
     // activity but never re-wakes the GNSS on the post-activity summary screen.
-    mGpsWanted = true;
+    // Disabled entirely in Treadmill mode.
+    mGpsWanted = isGpsEnabled();
 
-    // Subscribe to GPS to get fix. If this first attempt loses the ~100 ms
-    // startup ack race, the run() loop retries; track the outcome so the retry
-    // logs the recovery (and field logs reveal how often the race fires).
-    connectGps();
-    mGpsInitialConnectFailed = !mSensorGpsLocation.isConnected();
-    if (mGpsInitialConnectFailed) {
-        LOG_WARNING("GPS location subscribe lost the startup race; will retry\n");
+    if (mGpsWanted) {
+        // Subscribe to GPS to get fix. If this first attempt loses the ~100 ms
+        // startup ack race, the run() loop retries; track the outcome so the retry
+        // logs the recovery (and field logs reveal how often the race fires).
+        connectGps();
+        mGpsInitialConnectFailed = !mSensorGpsLocation.isConnected();
+        if (mGpsInitialConnectFailed) {
+            LOG_WARNING("GPS location subscribe lost the startup race; will retry\n");
+        }
+    } else {
+        mGpsInitialConnectFailed = false;
     }
 
     mSensorWristMotion.connect();
@@ -531,8 +574,6 @@ void Service::onStartGUI()
     mNavEngine.setZoomMode(static_cast<Nav::MapZoomMode>(mSettings.mapZoomMode));
     scanRoutes();
     sendRouteList();
-    // [BLAZE-RUN] Load configurable data screen profiles synced from Blaze.
-    RunProfile::loadFromFile(mKernel.fs, mProfiles);
     SDK::send_msg<CustomMessage::ProfilesUpd>(mKernel, &mProfiles);
 }
 
@@ -581,8 +622,9 @@ void Service::handleEvent(const CustomMessage::SettingsSave& event)
 {
     bool updCaps = mSettings.phoneNotifEn != event.settings.phoneNotifEn;
     mSettings = event.settings;
-    // [BLAZE-RUN] Keep NavEngine zoom in sync with Settings.
+    // [BLAZE-RUN] Keep NavEngine zoom and GPS state in sync with Settings.
     mNavEngine.setZoomMode(static_cast<Nav::MapZoomMode>(mSettings.mapZoomMode));
+    syncGpsForRunType();
     if (!mSettingsSerializer.save(event.settings)) {
         // They apply until the app closes; the GUI says so.
         LOG_ERROR("Settings not saved\n");
@@ -1108,8 +1150,8 @@ void Service::processTrack()
             mSpeedCounter.add(std::max(mSpeedFilter.getInstantSpeed(), peak));
         }
     }
-    // [BLAZE-RUN] Hysteresis-based GPS auto-pause for free runs only.
-    const bool allowAutoPause = !mIntervalsMode && !mWorkoutMode;
+    // [BLAZE-RUN] Hysteresis-based GPS auto-pause for outdoor free runs only.
+    const bool allowAutoPause = !mIntervalsMode && !mWorkoutMode && isGpsEnabled();
     const AutoPause::Action apAction = mAutoPause.tick(
         mSettings.autoPauseEn,
         allowAutoPause,
@@ -1422,6 +1464,7 @@ void Service::stopTrack(bool discard)
 
         fitTrack.ascent    = mAltitudeCounter.getAscent();
         fitTrack.descent   = mAltitudeCounter.getDescent();
+        fitTrack.subSport  = RunProfile::runTypeFitSubSport(static_cast<RunProfile::RunType>(mSettings.runType));
 
         const bool saved = mActivityWriter.stop(fitTrack);
         if (saved) {
@@ -2350,6 +2393,15 @@ void Service::handleEvent(const CustomMessage::ProfileSelect& event)
         return;
     }
     mProfiles.activeIndex = static_cast<uint8_t>(event.index % mProfiles.profileCount);
+    const RunProfile::RunType nextType = mProfiles.profiles[mProfiles.activeIndex].runType;
+    if (mSettings.runType != static_cast<uint8_t>(nextType)) {
+        mSettings.runType = static_cast<uint8_t>(nextType);
+        mSettingsSerializer.save(mSettings);
+        SDK::send_msg<CustomMessage::SettingsUpd>(
+            mKernel, mSettings, mIsImperial, mTimeFormat12h,
+            mHrThresholds, CustomMessage::kHrThresholdsCount);
+        syncGpsForRunType();
+    }
     SDK::send_msg<CustomMessage::ProfilesUpd>(mKernel, &mProfiles);
 }
 

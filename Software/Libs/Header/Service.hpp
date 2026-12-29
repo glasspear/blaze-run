@@ -277,6 +277,8 @@ private:
     void connectGps();
     void connectSensors(); // All except GPS
     void disconnect();
+    bool isGpsEnabled() const;
+    void syncGpsForRunType();
     void onStartGUI();
     void onStopGUI();
 

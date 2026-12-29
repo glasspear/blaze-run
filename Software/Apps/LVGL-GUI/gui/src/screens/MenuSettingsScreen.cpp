@@ -39,6 +39,7 @@ void MenuSettingsScreen::build()
     mItems[Menu::ID_VIBRO]       = { Style::Toggle, "Vibration", "Vibration", &poppins_semibold_25 };
     mItems[Menu::ID_MAP_ZOOM]    = { Style::Tip, "Map Zoom", nullptr, &poppins_semibold_25, "Auto", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Auto" };
     mItems[Menu::ID_PROFILE]     = { Style::Tip, "Profile", nullptr, &poppins_semibold_25, "Default", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Default" };
+    mItems[Menu::ID_RUN_TYPE]    = { Style::Tip, "Run Type", nullptr, &poppins_semibold_25, "Road", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Road" };
 
     mMenu      = std::make_unique<WheelMenu>(mRoot, mItems, Menu::ID_COUNT);
     mButtons   = std::make_unique<Widgets::Buttons>(mRoot);
@@ -100,6 +101,11 @@ void MenuSettingsScreen::onKey(uint8_t code)
                     mModel.selectProfile(static_cast<uint8_t>((ps.activeIndex + 1) % ps.profileCount));
                     onSettings(mModel.getSettings());
                 }
+            } else if (mMenu->selected() == Menu::ID_RUN_TYPE) {
+                Settings sett = mModel.getSettings();
+                sett.runType = static_cast<uint8_t>((sett.runType + 1) % static_cast<uint8_t>(RunProfile::RunType::Count));
+                mModel.saveSettings(sett);
+                onSettings(sett);
             } else {
                 Settings sett = mModel.getSettings();
                 sett.phoneNotifEn = !sett.phoneNotifEn;
@@ -128,6 +134,9 @@ void MenuSettingsScreen::onSettings(const Settings& settings)
     const char* profName                     = prof ? prof->name : "Default";
     mItems[Menu::ID_PROFILE].tip             = profName;
     mItems[Menu::ID_PROFILE].itemTip         = profName;
+    const char* rtLabel                      = RunProfile::runTypeLabel(static_cast<RunProfile::RunType>(settings.runType));
+    mItems[Menu::ID_RUN_TYPE].tip            = rtLabel;
+    mItems[Menu::ID_RUN_TYPE].itemTip        = rtLabel;
     mMenu->refresh();
 }
 

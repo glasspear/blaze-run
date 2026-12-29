@@ -243,6 +243,13 @@ bool parseProfile(Cursor& c, Profile& prof)
         }
         if (std::strcmp(key, "name") == 0) {
             c.readString(prof.name, sizeof(prof.name));
+        } else if (std::strcmp(key, "run_type") == 0) {
+            char rt[16] = {};
+            if (c.readString(rt, sizeof(rt))) {
+                prof.runType = runTypeFromName(rt);
+            } else {
+                c.skipValue();
+            }
         } else if (std::strcmp(key, "show_map") == 0) {
             bool b = true;
             if (c.readBool(b)) {
@@ -278,6 +285,15 @@ bool parseProfile(Cursor& c, Profile& prof)
 }
 
 } // namespace
+
+RunType runTypeFromName(const char* name)
+{
+    if (!name) return RunType::Road;
+    if (std::strcmp(name, "trail") == 0 || std::strcmp(name, "Trail") == 0)         return RunType::Trail;
+    if (std::strcmp(name, "track") == 0 || std::strcmp(name, "Track") == 0)         return RunType::Track;
+    if (std::strcmp(name, "treadmill") == 0 || std::strcmp(name, "Treadmill") == 0) return RunType::Treadmill;
+    return RunType::Road;
+}
 
 FieldId fieldFromName(const char* name)
 {

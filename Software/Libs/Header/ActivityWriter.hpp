@@ -105,6 +105,7 @@ public:
         float       hrMax     = 0.0f;   // bpm
         float       ascent    = 0.0f;   // m
         float       descent   = 0.0f;   // m
+        uint8_t     subSport  = 0;      // FIT SubSport (0=Generic, 1=Treadmill, 3=Trail, 4=Track)
     };
 
     ActivityWriter(const SDK::Kernel& kernel, const char* pathToDir);

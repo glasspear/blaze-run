@@ -69,6 +69,7 @@ void MainScreen::onShow()
     onGpsFix(mModel.hasGpsFix());
     onAccessoryStatus(mModel.getAccessoryState(), "");
     onWorkoutList();
+    updateBackground();
 }
 
 void MainScreen::onWorkoutList()
@@ -135,12 +136,15 @@ void MainScreen::onKey(uint8_t code)
 void MainScreen::confirm()
 {
     switch (mMenu->selected()) {
-        case Menu::ID_START:
-            if (mGpsFix && (mArmed || mRunWalk)) {
+        case Menu::ID_START: {
+            const bool gpsOptional = !RunProfile::runTypeUsesGps(
+                static_cast<RunProfile::RunType>(mModel.getSettings().runType));
+            const bool canStart = mGpsFix || gpsOptional;
+            if (canStart && (mArmed || mRunWalk)) {
                 // A workout or Run/Walk starts with the countdown, as Intervals do.
                 mModel.setPendingIntervalsMode(false);
                 ScreenManager::instance().goTo(ScreenId::TrackIntervalsCountdown);
-            } else if (mGpsFix) {
+            } else if (canStart) {
                 // If the start can't be sent, stay: Start can be chosen again.
                 if (mModel.trackStart(false)) {
                     ScreenManager::instance().goTo(ScreenId::Track);
@@ -150,6 +154,7 @@ void MainScreen::confirm()
                 ScreenManager::instance().goTo(ScreenId::TrackStartConfirm);
             }
             break;
+        }
         case Menu::ID_ROUTES:
             // [BLAZE-RUN] Route picker (reachable indoors without GPS fix).
             ScreenManager::instance().goTo(ScreenId::RouteList);
@@ -172,8 +177,10 @@ void MainScreen::confirm()
 
 void MainScreen::updateBackground()
 {
-    // Start without a fix is greyed out and R1 hidden; everything else is live.
-    const bool startBlocked = mMenu->selected() == Menu::ID_START && !mGpsFix;
+    // Start without a fix is greyed out and R1 hidden (unless Treadmill mode turns GPS off).
+    const bool gpsOptional = !RunProfile::runTypeUsesGps(
+        static_cast<RunProfile::RunType>(mModel.getSettings().runType));
+    const bool startBlocked = mMenu->selected() == Menu::ID_START && !mGpsFix && !gpsOptional;
     mMenu->setBackground(startBlocked ? Color::GRAY_DARK : Color::TEAL_DARK);
     mButtons->setR1(startBlocked ? Widgets::Buttons::NONE : Widgets::Buttons::AMBER);
 }

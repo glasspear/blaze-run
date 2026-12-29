@@ -52,8 +52,44 @@ struct DataScreen {
     };
 };
 
+enum class RunType : uint8_t {
+    Road = 0,
+    Trail = 1,
+    Track = 2,
+    Treadmill = 3,
+    Count = 4
+};
+
+inline bool runTypeUsesGps(RunType t)
+{
+    return t != RunType::Treadmill;
+}
+
+inline uint8_t runTypeFitSubSport(RunType t)
+{
+    switch (t) {
+        case RunType::Treadmill: return 1; // FIT sub_sport treadmill
+        case RunType::Trail:     return 3; // FIT sub_sport trail
+        case RunType::Track:     return 4; // FIT sub_sport track
+        default:                 return 0; // FIT sub_sport generic
+    }
+}
+
+inline const char* runTypeLabel(RunType t)
+{
+    switch (t) {
+        case RunType::Trail:     return "Trail";
+        case RunType::Track:     return "Track";
+        case RunType::Treadmill: return "Treadmill";
+        default:                 return "Road";
+    }
+}
+
+RunType runTypeFromName(const char* name);
+
 struct Profile {
     char       name[kMaxNameLen + 1] = {};
+    RunType    runType               = RunType::Road;
     bool       showMap               = true;
     uint8_t    screenCount           = 0;
     DataScreen screens[kMaxScreens]  = {};
