@@ -127,12 +127,14 @@ private:
     std::unique_ptr<WorkoutFaceGauge> mWorkoutGauge;
     std::unique_ptr<WorkoutFaceStep>  mWorkoutStep;
     std::unique_ptr<WorkoutStepCard>  mWorkoutNext;
-    // [BLAZE-RUN] Offline route map face, Climb View face & custom profile faces
+    // [BLAZE-RUN] Offline route map face, Climb View face & single shared custom profile face
     std::unique_ptr<NavMapFace>       mNavMapFace;
     std::unique_ptr<NavClimbFace>     mNavClimbFace;
-    std::unique_ptr<CustomDataFace>   mCustomFaces[RunProfile::kMaxScreens];
+    std::unique_ptr<CustomDataFace>   mCustomFace;
+    int8_t                            mActiveCustomIdx = -1;
 
     void updatePauseBanner();
+    void updateCustomFace(const Track::Data& data);
 
     lv_obj_t* mPauseBanner = nullptr;
     std::unique_ptr<Widgets::Buttons>         mButtons;

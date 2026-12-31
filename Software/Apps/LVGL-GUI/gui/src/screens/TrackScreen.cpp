@@ -45,6 +45,9 @@ const char* phaseTitle(Track::IntervalsPhase phase, bool runWalk)
 
 void setHidden(lv_obj_t* obj, bool hidden)
 {
+    if (!obj) {
+        return;
+    }
     if (hidden) {
         lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
     } else {
@@ -65,20 +68,39 @@ void TrackScreen::build()
     mButtons->set(Widgets::Buttons::NONE, Widgets::Buttons::NONE,
                   Widgets::Buttons::NONE, Widgets::Buttons::AMBER);
 
-    buildFaceStatus();
-    buildFaceLap();
-    buildFacePace();
-    buildFaceTotal();
-    buildFaceIntervals();
+    // [BLAZE-RUN] Build only the faces needed for this run to stay well within
+    // the watch's 48 KB LVGL widget pool during MainScreen -> TrackScreen switches.
+    const Track::Data& data = mModel.getTrackData();
+    const RunProfile::Profile* prof = mModel.getActiveProfile();
+    const Nav::RouteData* route = mModel.getActiveRoute();
+    const bool isWorkout   = data.workoutMode;
+    const bool isIntervals = !isWorkout && data.intervalsMode;
+    const bool hasCustom   = (prof != nullptr && prof->screenCount > 0);
+    const bool hasRoute    = (route != nullptr && route->valid());
+    const bool needMap     = hasRoute && (!hasCustom || prof->showMap);
+    const bool needClimb   = hasRoute && !route->climbs.empty();
 
-    mWorkoutGauge = std::make_unique<WorkoutFaceGauge>(mRoot);
-    mWorkoutStep  = std::make_unique<WorkoutFaceStep>(mRoot);
-    mWorkoutNext  = std::make_unique<WorkoutStepCard>(mRoot);
-    // [BLAZE-RUN]
-    mNavMapFace   = std::make_unique<NavMapFace>(mRoot);
-    mNavClimbFace = std::make_unique<NavClimbFace>(mRoot);
-    for (uint8_t i = 0; i < RunProfile::kMaxScreens; ++i) {
-        mCustomFaces[i] = std::make_unique<CustomDataFace>(mRoot);
+    buildFaceStatus();
+    if (hasCustom) {
+        mCustomFace = std::make_unique<CustomDataFace>(mRoot);
+    } else {
+        buildFaceLap();
+        buildFacePace();
+        buildFaceTotal();
+    }
+    if (isIntervals) {
+        buildFaceIntervals();
+    }
+    if (isWorkout) {
+        mWorkoutGauge = std::make_unique<WorkoutFaceGauge>(mRoot);
+        mWorkoutStep  = std::make_unique<WorkoutFaceStep>(mRoot);
+        mWorkoutNext  = std::make_unique<WorkoutStepCard>(mRoot);
+    }
+    if (needMap) {
+        mNavMapFace = std::make_unique<NavMapFace>(mRoot);
+    }
+    if (needClimb) {
+        mNavClimbFace = std::make_unique<NavClimbFace>(mRoot);
     }
 
     // [BLAZE-RUN] Subtle PAUSED banner shown while auto-paused or manually paused.
@@ -308,14 +330,8 @@ void TrackScreen::onShow()
 
     // Set the mode before the face so that showFace() can fall back to the
     // first face the run has, and the scroll indicator count fits.
-    // [BLAZE-RUN] Configure custom profile faces before showing.
-    if (const RunProfile::Profile* prof = mModel.getActiveProfile()) {
-        for (uint8_t i = 0; i < prof->screenCount && i < RunProfile::kMaxScreens; ++i) {
-            if (mCustomFaces[i]) {
-                mCustomFaces[i]->configure(prof->screens[i]);
-            }
-        }
-    }
+    // [BLAZE-RUN] showFace() configures the single shared CustomDataFace on demand.
+    mActiveCustomIdx = -1;
     const Track::Data& data = mModel.getTrackData();
     mFaceId = mModel.menu().track.get();
     updateMode(data);
@@ -338,14 +354,22 @@ void TrackScreen::onShow()
     // [BLAZE-RUN] Bind active route & initial nav snapshot.
     if (mNavMapFace) {
         mNavMapFace->setRoute(mModel.getActiveRoute());
-        if (mNavClimbFace) {
-            mNavClimbFace->setRoute(mModel.getActiveRoute());
-        }
+    }
+    if (mNavClimbFace) {
+        mNavClimbFace->setRoute(mModel.getActiveRoute());
+    }
+    if (mNavMapFace || mNavClimbFace) {
         onNavData();
     }
-    setWorkoutStep(mModel.getWorkoutStep(false));
-    mWorkoutNext->showNext(mModel.getWorkoutStep(true));
-    setWorkoutFace(mModel.getWorkoutFace());
+    if (mWorkoutStep) {
+        setWorkoutStep(mModel.getWorkoutStep(false));
+    }
+    if (mWorkoutNext) {
+        mWorkoutNext->showNext(mModel.getWorkoutStep(true));
+    }
+    if (mWorkoutGauge) {
+        setWorkoutFace(mModel.getWorkoutFace());
+    }
     uint8_t h = 0, m = 0, s = 0;
     mModel.getTime(h, m, s);
     setTime(h, m);
@@ -381,9 +405,15 @@ void TrackScreen::showFace(uint16_t id)
     setHidden(mFaceLap,               id != FaceId::ID_TRACK2);
     setHidden(mFacePace,              id != FaceId::ID_TRACK_PACE);
     setHidden(mFaceStatus,            id != FaceId::ID_TRACK3);
-    setHidden(mWorkoutGauge->root(),  id != FaceId::ID_WORKOUT_GAUGE);
-    setHidden(mWorkoutStep->root(),   id != FaceId::ID_WORKOUT_STEP);
-    setHidden(mWorkoutNext->root(),   id != FaceId::ID_WORKOUT_NEXT);
+    if (mWorkoutGauge) {
+        setHidden(mWorkoutGauge->root(), id != FaceId::ID_WORKOUT_GAUGE);
+    }
+    if (mWorkoutStep) {
+        setHidden(mWorkoutStep->root(),  id != FaceId::ID_WORKOUT_STEP);
+    }
+    if (mWorkoutNext) {
+        setHidden(mWorkoutNext->root(),  id != FaceId::ID_WORKOUT_NEXT);
+    }
     // [BLAZE-RUN]
     if (mNavMapFace) {
         setHidden(mNavMapFace->root(), id != FaceId::ID_MAP);
@@ -391,9 +421,22 @@ void TrackScreen::showFace(uint16_t id)
     if (mNavClimbFace) {
         setHidden(mNavClimbFace->root(), id != FaceId::ID_CLIMB);
     }
-    for (uint8_t i = 0; i < RunProfile::kMaxScreens; ++i) {
-        if (mCustomFaces[i]) {
-            setHidden(mCustomFaces[i]->root(), id != static_cast<uint16_t>(FaceId::ID_CUSTOM_0 + i));
+    if (mCustomFace) {
+        const bool isCustom = id >= FaceId::ID_CUSTOM_0 &&
+                              id < static_cast<uint16_t>(FaceId::ID_CUSTOM_0 + RunProfile::kMaxScreens);
+        if (isCustom) {
+            const int8_t idx = static_cast<int8_t>(id - FaceId::ID_CUSTOM_0);
+            const RunProfile::Profile* prof = mModel.getActiveProfile();
+            if (prof && idx < static_cast<int8_t>(prof->screenCount)) {
+                if (idx != mActiveCustomIdx) {
+                    mActiveCustomIdx = idx;
+                    mCustomFace->configure(prof->screens[idx]);
+                }
+                updateCustomFace(mModel.getTrackData());
+            }
+            setHidden(mCustomFace->root(), false);
+        } else {
+            setHidden(mCustomFace->root(), true);
         }
     }
     mIndicator->setActive(index);
@@ -459,6 +502,22 @@ void TrackScreen::updatePauseBanner()
     }
 }
 
+void TrackScreen::updateCustomFace(const Track::Data& data)
+{
+    if (!mCustomFace || mActiveCustomIdx < 0) {
+        return;
+    }
+    const RunProfile::Profile* prof = mModel.getActiveProfile();
+    if (!prof || mActiveCustomIdx >= static_cast<int8_t>(prof->screenCount)) {
+        return;
+    }
+    uint8_t ch = 0, cm = 0, cs = 0;
+    mModel.getTime(ch, cm, cs);
+    const uint8_t bat = mModel.getBatteryLevel();
+    mCustomFace->update(data, mIsImperial, mIs12Hour, ch, cm, bat,
+                        mHrThresholds, mHrThresholdCount);
+}
+
 void TrackScreen::onTrackData(const Track::Data& data)
 {
     if (mLeaving) {
@@ -478,77 +537,75 @@ void TrackScreen::onTrackData(const Track::Data& data)
     char buf[16];
 
     // Totals face
-    Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.pace, mIsImperial));
-    lv_label_set_text(mPaceValue, buf);
-    Fmt::distanceTotal(buf, sizeof(buf), Fmt::distUnits(data.distance, mIsImperial));
-    lv_label_set_text(mDistanceValue, buf);
-    lv_label_set_text(mDistanceUnits, Fmt::units(mIsImperial));
-    if (data.trackLapM > 0) {
-        char lapBuf[24];
-        if (data.manualLapMode) {
-            snprintf(lapBuf, sizeof(lapBuf), "Laps: %u", static_cast<unsigned>(data.manualLapCount));
-        } else {
-            const float estLaps = data.distance / static_cast<float>(data.trackLapM);
-            const unsigned whole = static_cast<unsigned>(estLaps);
-            const unsigned tenths = static_cast<unsigned>((estLaps - static_cast<float>(whole)) * 10.0f + 0.5f);
-            if (tenths >= 10u) {
-                snprintf(lapBuf, sizeof(lapBuf), "~%u.0 laps", whole + 1u);
+    if (mFaceTotal) {
+        Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.pace, mIsImperial));
+        lv_label_set_text(mPaceValue, buf);
+        Fmt::distanceTotal(buf, sizeof(buf), Fmt::distUnits(data.distance, mIsImperial));
+        lv_label_set_text(mDistanceValue, buf);
+        lv_label_set_text(mDistanceUnits, Fmt::units(mIsImperial));
+        if (data.trackLapM > 0) {
+            char lapBuf[24];
+            if (data.manualLapMode) {
+                snprintf(lapBuf, sizeof(lapBuf), "Laps: %u", static_cast<unsigned>(data.manualLapCount));
             } else {
-                snprintf(lapBuf, sizeof(lapBuf), "~%u.%u laps", whole, tenths);
+                const float estLaps = data.distance / static_cast<float>(data.trackLapM);
+                const unsigned whole = static_cast<unsigned>(estLaps);
+                const unsigned tenths = static_cast<unsigned>((estLaps - static_cast<float>(whole)) * 10.0f + 0.5f);
+                if (tenths >= 10u) {
+                    snprintf(lapBuf, sizeof(lapBuf), "~%u.0 laps", whole + 1u);
+                } else {
+                    snprintf(lapBuf, sizeof(lapBuf), "~%u.%u laps", whole, tenths);
+                }
             }
+            lv_label_set_text(mTrackLapsLabel, lapBuf);
+            setHidden(mTrackLapsLabel, false);
+        } else {
+            setHidden(mTrackLapsLabel, true);
         }
-        lv_label_set_text(mTrackLapsLabel, lapBuf);
-        setHidden(mTrackLapsLabel, false);
-    } else {
-        setHidden(mTrackLapsLabel, true);
+        Fmt::hms(buf, sizeof(buf), data.totalTime);
+        lv_label_set_text(mTimerValue, buf);
     }
-    Fmt::hms(buf, sizeof(buf), data.totalTime);
-    lv_label_set_text(mTimerValue, buf);
 
     // Lap face
-    Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.lapPace, mIsImperial));
-    lv_label_set_text(mLapPaceValue, buf);
-    Fmt::distanceLap(buf, sizeof(buf), Fmt::distUnits(data.lapDistance, mIsImperial));
-    lv_label_set_text(mLapDistValue, buf);
-    Fmt::hms(buf, sizeof(buf), data.lapTime);
-    lv_label_set_text(mLapTimerValue, buf);
-    Fmt::heartRate(buf, sizeof(buf), data.hr);
-    lv_label_set_text(mHrValue, buf);
-    mHrZone->setHR(data.hr < App::Display::kMinHR ? 0.0f : data.hr, mHrThresholds, mHrThresholdCount);
+    if (mFaceLap) {
+        Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.lapPace, mIsImperial));
+        lv_label_set_text(mLapPaceValue, buf);
+        Fmt::distanceLap(buf, sizeof(buf), Fmt::distUnits(data.lapDistance, mIsImperial));
+        lv_label_set_text(mLapDistValue, buf);
+        Fmt::hms(buf, sizeof(buf), data.lapTime);
+        lv_label_set_text(mLapTimerValue, buf);
+        Fmt::heartRate(buf, sizeof(buf), data.hr);
+        lv_label_set_text(mHrValue, buf);
+        mHrZone->setHR(data.hr < App::Display::kMinHR ? 0.0f : data.hr, mHrThresholds, mHrThresholdCount);
+    }
 
     // Pace face: this lap's average pace beside the whole run's
-    Fmt::distanceTotal(buf, sizeof(buf), Fmt::distUnits(data.distance, mIsImperial));
-    lv_label_set_text(mPfDistanceValue, buf);
-    lv_label_set_text(mPfDistanceUnits, Fmt::units(mIsImperial));
-    Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.lapPace, mIsImperial));
-    lv_label_set_text(mPfAvgLapValue, buf);
-    Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.avgPace, mIsImperial));
-    lv_label_set_text(mPfAvgPaceValue, buf);
-    Fmt::hms(buf, sizeof(buf), data.totalTime);
-    lv_label_set_text(mPfTimerValue, buf);
+    if (mFacePace) {
+        Fmt::distanceTotal(buf, sizeof(buf), Fmt::distUnits(data.distance, mIsImperial));
+        lv_label_set_text(mPfDistanceValue, buf);
+        lv_label_set_text(mPfDistanceUnits, Fmt::units(mIsImperial));
+        Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.lapPace, mIsImperial));
+        lv_label_set_text(mPfAvgLapValue, buf);
+        Fmt::pace(buf, sizeof(buf), Fmt::paceUnits(data.avgPace, mIsImperial));
+        lv_label_set_text(mPfAvgPaceValue, buf);
+        Fmt::hms(buf, sizeof(buf), data.totalTime);
+        lv_label_set_text(mPfTimerValue, buf);
+    }
 
     // Workout faces: the live pace under a step with no target, the lap
     // averages on the step face.
     mLivePace = Fmt::paceUnits(data.pace, mIsImperial);
     mLapPace  = Fmt::paceUnits(data.lapPace, mIsImperial);
     mLapHr    = data.avgLapHR;
-    mWorkoutStep->setAverages(mLapPace, mLapHr, mHeartRateStep);
-
-    // [BLAZE-RUN] Update custom profile faces if active.
-    if (const RunProfile::Profile* prof = mModel.getActiveProfile()) {
-        uint8_t ch = 0, cm = 0, cs = 0;
-        mModel.getTime(ch, cm, cs);
-        const uint8_t bat = mModel.getBatteryLevel();
-        for (uint8_t i = 0; i < prof->screenCount && i < RunProfile::kMaxScreens; ++i) {
-            if (mCustomFaces[i]) {
-                mCustomFaces[i]->update(data, mIsImperial, mIs12Hour, ch, cm, bat,
-                                        mHrThresholds, mHrThresholdCount);
-            }
-        }
+    if (mWorkoutStep) {
+        mWorkoutStep->setAverages(mLapPace, mLapHr, mHeartRateStep);
     }
 
+    // [BLAZE-RUN] Update shared custom profile face if active.
+    updateCustomFace(data);
+
     // Intervals face
-    if (mMode == Mode::Intervals) {
+    if (mFaceIntervals && mMode == Mode::Intervals) {
         const Track::IntervalsData& iv = data.intervals;
         setIntervalsPhase(iv);
         if (iv.metric == Track::IntervalsMetric::DISTANCE) {
@@ -606,7 +663,9 @@ void TrackScreen::onWorkoutStep(bool next)
         return;
     }
     if (next) {
-        mWorkoutNext->showNext(mModel.getWorkoutStep(true));
+        if (mWorkoutNext) {
+            mWorkoutNext->showNext(mModel.getWorkoutStep(true));
+        }
         return;
     }
     // onShow() shows the new step when the card hands back.
@@ -620,15 +679,21 @@ void TrackScreen::onWorkoutStep(bool next)
 void TrackScreen::setWorkoutFace(const Model::WorkoutFace& face)
 {
     mHeartRateStep = static_cast<SDK::Workout::Target>(face.target) == SDK::Workout::Target::HeartRate;
-    mWorkoutGauge->set(face, mIsImperial, mLivePace);
-    mWorkoutStep->setRepeat(face.rep, face.reps);
-    mWorkoutStep->setAverages(mLapPace, mLapHr, mHeartRateStep);
+    if (mWorkoutGauge) {
+        mWorkoutGauge->set(face, mIsImperial, mLivePace);
+    }
+    if (mWorkoutStep) {
+        mWorkoutStep->setRepeat(face.rep, face.reps);
+        mWorkoutStep->setAverages(mLapPace, mLapHr, mHeartRateStep);
+    }
 }
 
 void TrackScreen::setWorkoutStep(const Model::WorkoutStepInfo& step)
 {
-    mWorkoutStep->setStep(step);
-    mWorkoutStep->setRepeat(step.rep, step.reps);
+    if (mWorkoutStep) {
+        mWorkoutStep->setStep(step);
+        mWorkoutStep->setRepeat(step.rep, step.reps);
+    }
 }
 
 void TrackScreen::onBatteryLevel(uint8_t level)

@@ -46,3 +46,18 @@ target_include_directories(test_auto_pause PRIVATE
 target_compile_options(test_auto_pause PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 add_test(NAME AutoPauseTests COMMAND test_auto_pause)
+
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(
+        NAME MemoryProfileTests
+        COMMAND ${Python3_EXECUTABLE}
+            ${CMAKE_CURRENT_SOURCE_DIR}/../../una-app-kit/python/check_memory_profile.py
+            --cmake ${CMAKE_CURRENT_SOURCE_DIR}/../Software/Apps/RunLVGL-CMake/CMakeLists.txt
+            --gui-elf ${CMAKE_CURRENT_SOURCE_DIR}/../Software/Apps/RunLVGL-CMake/build/BlazeRunGUI.elf
+            --service-elf ${CMAKE_CURRENT_SOURCE_DIR}/../Software/Apps/RunLVGL-CMake/build/BlazeRunService.elf
+            --sim-bin ${CMAKE_CURRENT_SOURCE_DIR}/../Software/Apps/LVGL-GUI/simulator/build/bin/BlazeRunSimulator
+            --max-ram-pct 90
+            --max-lvgl-pct 85
+    )
+endif()
