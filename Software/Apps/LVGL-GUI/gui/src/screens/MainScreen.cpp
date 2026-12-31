@@ -25,9 +25,7 @@ using Style = WheelMenu::Item::Style;
 const WheelMenu::Item kItems[App::MenuNav::Root::ID_COUNT] = {
     // ID_START: a Tip naming the workout, route, or active run type when armed
     { Style::Simple, "Start", nullptr, &poppins_semibold_35 },
-    // [BLAZE-RUN] ID_PROFILE: cycle synced Blaze data-screen profile (shown only when >1 synced)
-    { Style::Tip, "Profile", nullptr, &poppins_semibold_25, "Road Run", Color::WHITE, false, nullptr, {}, nullptr, {}, "Road Run" },
-    // [BLAZE-RUN] ID_RUN_TYPE: always cycle Road / Trail / Track / Indoor Track / Treadmill
+    // [BLAZE-RUN] ID_RUN_TYPE: 1:1 selector for Road / Trail / Track / Indoor Track / Treadmill / Race
     { Style::Tip, "Run Type", nullptr, &poppins_semibold_25, "Road", Color::WHITE, false, nullptr, {}, nullptr, {}, "Road" },
     // [BLAZE-RUN] ID_LAP_MODE (Indoor Track only)
     { Style::Tip, "Lap Count", nullptr, &poppins_semibold_25, "Manual", Color::WHITE, false, nullptr, {}, nullptr, {}, "Manual" },
@@ -47,17 +45,21 @@ const WheelMenu::Item kItems[App::MenuNav::Root::ID_COUNT] = {
 
 constexpr uint16_t kTrackSizes[] = { 160, 200, 250, 300, 400 };
 constexpr size_t kTrackSizeCount = sizeof(kTrackSizes) / sizeof(kTrackSizes[0]);
+
+constexpr RunProfile::RunType kRunTypeOrder[] = {
+    RunProfile::RunType::Road,
+    RunProfile::RunType::Trail,
+    RunProfile::RunType::Track,
+    RunProfile::RunType::IndoorTrack,
+    RunProfile::RunType::Treadmill,
+    RunProfile::RunType::Race,
+};
+constexpr size_t kRunTypeOrderCount = sizeof(kRunTypeOrder) / sizeof(kRunTypeOrder[0]);
 } // namespace
 
 MainScreen::MainScreen(Model& model)
     : Screen(model)
 {
-}
-
-bool MainScreen::hasProfiles() const
-{
-    const RunProfile::ProfileSet& ps = mModel.getProfiles();
-    return ps.loaded && ps.profileCount > 1;
 }
 
 bool MainScreen::isIndoorTrack() const
@@ -82,13 +84,9 @@ uint16_t MainScreen::rowForItem(uint16_t id) const
 
 void MainScreen::build()
 {
-    mShowProfile = hasProfiles();
     mShowIndoor  = isIndoorTrack();
     mMenuCount = 0;
     for (uint16_t id = 0; id < Menu::ID_COUNT; ++id) {
-        if (!mShowProfile && id == Menu::ID_PROFILE) {
-            continue;
-        }
         if (!mShowIndoor && (id == Menu::ID_LAP_MODE || id == Menu::ID_TRACK_SIZE)) {
             continue;
         }
@@ -117,7 +115,6 @@ void MainScreen::onShow()
     mModel.resetIdleTimer();
     onGpsFix(mModel.hasGpsFix());
     onAccessoryStatus(mModel.getAccessoryState(), "");
-    updateProfileItem();
     updateRunTypeItem();
     updateIndoorItems();
     onWorkoutList();
@@ -152,27 +149,14 @@ void MainScreen::onWorkoutList()
         start.tip     = RunAlerts::kRunWalkName;
         start.itemTip = "";
     } else {
-        const RunProfile::ProfileSet& ps = mModel.getProfiles();
-        const char* activeLabel = (ps.loaded && ps.profileCount > 1 && mModel.getActiveProfile())
-            ? mModel.getActiveProfile()->name
-            : RunProfile::runTypeLabel(static_cast<RunProfile::RunType>(mModel.getSettings().runType));
+        const char* activeLabel = RunProfile::runTypeLabel(
+            static_cast<RunProfile::RunType>(mModel.getSettings().runType));
         start.style   = Style::Tip;
         start.tip     = activeLabel;
         start.itemTip = "";
     }
     mMenu->refresh();
     checkTodayPrompt();
-}
-
-void MainScreen::updateProfileItem()
-{
-    if (!mShowProfile) {
-        return;
-    }
-    const char* label = mModel.getActiveProfile() ? mModel.getActiveProfile()->name : "Default";
-    const uint16_t r = rowForItem(Menu::ID_PROFILE);
-    mItems[r].tip     = label;
-    mItems[r].itemTip = label;
 }
 
 void MainScreen::updateRunTypeItem()
@@ -215,11 +199,10 @@ void MainScreen::onSettings(const Settings& /*settings*/)
 
 void MainScreen::onProfilesUpdate()
 {
-    if (hasProfiles() != mShowProfile || isIndoorTrack() != mShowIndoor) {
+    if (isIndoorTrack() != mShowIndoor) {
         ScreenManager::instance().goTo(ScreenId::Main);
         return;
     }
-    updateProfileItem();
     updateRunTypeItem();
     updateIndoorItems();
     onWorkoutList();
@@ -273,28 +256,18 @@ void MainScreen::confirm()
             }
             break;
         }
-        case Menu::ID_PROFILE: {
-            const bool wasIndoor = mShowIndoor;
-            const RunProfile::ProfileSet& ps = mModel.getProfiles();
-            if (ps.loaded && ps.profileCount > 1) {
-                mModel.selectProfile(static_cast<uint8_t>((ps.activeIndex + 1) % ps.profileCount));
-            }
-            if (isIndoorTrack() != wasIndoor) {
-                ScreenManager::instance().goTo(ScreenId::Main);
-                return;
-            }
-            updateProfileItem();
-            updateRunTypeItem();
-            updateIndoorItems();
-            onWorkoutList();
-            updateBackground();
-            break;
-        }
         case Menu::ID_RUN_TYPE: {
             const bool wasIndoor = mShowIndoor;
             Settings sett = mModel.getSettings();
-            sett.runType = static_cast<uint8_t>(
-                (sett.runType + 1) % static_cast<uint8_t>(RunProfile::RunType::Count));
+            const auto current = static_cast<RunProfile::RunType>(sett.runType);
+            size_t idx = 0;
+            for (size_t i = 0; i < kRunTypeOrderCount; ++i) {
+                if (kRunTypeOrder[i] == current) {
+                    idx = i;
+                    break;
+                }
+            }
+            sett.runType = static_cast<uint8_t>(kRunTypeOrder[(idx + 1) % kRunTypeOrderCount]);
             mModel.saveSettings(sett);
             if (isIndoorTrack() != wasIndoor) {
                 ScreenManager::instance().goTo(ScreenId::Main);

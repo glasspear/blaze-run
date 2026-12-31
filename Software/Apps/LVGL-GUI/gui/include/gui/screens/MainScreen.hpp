@@ -46,12 +46,10 @@ private:
 
     void confirm();
     void updateBackground();
-    void updateProfileItem();
     void updateRunTypeItem();
     void updateIndoorItems();
     uint16_t itemAt(uint16_t row) const;
     uint16_t rowForItem(uint16_t id) const;
-    bool hasProfiles() const;
     bool isIndoorTrack() const;
     /// Offer today's scheduled workout, once, when the list arrives.
     void checkTodayPrompt();
@@ -59,7 +57,6 @@ private:
     bool mGpsFix = false;
     bool mArmed  = false;
     bool mRunWalk = false;  ///< Start runs Run/Walk (on, and no workout armed)
-    bool mShowProfile = false;
     bool mShowIndoor = false;
     char mArmedName[64] = "";
     char mTrackSizeTip[12] = "200m";

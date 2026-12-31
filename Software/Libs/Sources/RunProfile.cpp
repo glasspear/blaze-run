@@ -294,6 +294,7 @@ RunType runTypeFromName(const char* name)
     if (std::strcmp(name, "treadmill") == 0 || std::strcmp(name, "Treadmill") == 0)       return RunType::Treadmill;
     if (std::strcmp(name, "indoor_track") == 0 || std::strcmp(name, "Indoor Track") == 0 ||
         std::strcmp(name, "indoor track") == 0)                                           return RunType::IndoorTrack;
+    if (std::strcmp(name, "race") == 0 || std::strcmp(name, "Race") == 0)                 return RunType::Race;
     return RunType::Road;
 }
 

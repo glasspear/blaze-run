@@ -297,7 +297,7 @@ bool SettingsSerializer::load(Settings &settings)
         settings.mapZoomMode = mz;
     }
     uint8_t rt = 0;
-    if (reader.get("run_type", rt) && rt <= 4) {
+    if (reader.get("run_type", rt) && rt <= 5) {
         settings.runType = rt;
     }
     reader.get("indoor_manual_laps", settings.indoorManualLaps);

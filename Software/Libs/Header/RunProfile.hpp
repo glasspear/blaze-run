@@ -59,7 +59,8 @@ enum class RunType : uint8_t {
     Track = 2,
     Treadmill = 3,
     IndoorTrack = 4,
-    Count = 5
+    Race = 5,
+    Count = 6
 };
 
 inline bool runTypeUsesGps(RunType t)
@@ -74,6 +75,7 @@ inline uint8_t runTypeFitSubSport(RunType t)
         case RunType::Trail:       return 3; // FIT sub_sport trail
         case RunType::Track:       return 4; // FIT sub_sport track
         case RunType::IndoorTrack: return 4; // FIT sub_sport track
+        case RunType::Race:        return 0; // FIT sub_sport generic (Road)
         default:                   return 0; // FIT sub_sport generic
     }
 }
@@ -85,6 +87,7 @@ inline const char* runTypeLabel(RunType t)
         case RunType::Track:       return "Track";
         case RunType::Treadmill:   return "Treadmill";
         case RunType::IndoorTrack: return "Indoor Track";
+        case RunType::Race:        return "Race";
         default:                   return "Road";
     }
 }
@@ -113,6 +116,19 @@ struct ProfileSet {
         }
         const uint8_t idx = (activeIndex < profileCount) ? activeIndex : 0;
         return &profiles[idx];
+    }
+
+    const Profile* forRunType(RunType t) const
+    {
+        if (!loaded || profileCount == 0) {
+            return nullptr;
+        }
+        for (uint8_t i = 0; i < profileCount; ++i) {
+            if (profiles[i].runType == t) {
+                return &profiles[i];
+            }
+        }
+        return nullptr;
     }
 };
 

@@ -86,6 +86,15 @@ int main()
     assert(ps.profiles[3].screens[0].fields[0] == RunProfile::FieldId::Laps);
     assert(std::strcmp(RunProfile::fieldLabel(RunProfile::FieldId::Laps), "Laps") == 0);
     assert(RunProfile::runTypeFromName("indoor_track") == RunProfile::RunType::IndoorTrack);
+    assert(RunProfile::runTypeFromName("race") == RunProfile::RunType::Race);
+    assert(RunProfile::runTypeUsesGps(RunProfile::RunType::Race));
+    assert(RunProfile::runTypeFitSubSport(RunProfile::RunType::Race) == 0);
+    assert(std::strcmp(RunProfile::runTypeLabel(RunProfile::RunType::Race), "Race") == 0);
+
+    // 1:1 lookup by RunType.
+    const RunProfile::Profile* indoorProf = ps.forRunType(RunProfile::RunType::IndoorTrack);
+    assert(indoorProf != nullptr && std::strcmp(indoorProf->name, "Indoor Track") == 0);
+    assert(ps.forRunType(RunProfile::RunType::Race) == nullptr);
 
     // Invalid / empty JSON fails cleanly.
     RunProfile::ProfileSet empty;

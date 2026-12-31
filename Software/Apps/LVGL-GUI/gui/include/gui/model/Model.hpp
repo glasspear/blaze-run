@@ -252,7 +252,9 @@ public:
     void                     setMapZoomMode(uint8_t mode);
     bool                     hasCustomProfiles() const { return mProfiles.loaded && mProfiles.profileCount > 0; }
     const RunProfile::ProfileSet& getProfiles() const { return mProfiles; }
-    const RunProfile::Profile*    getActiveProfile() const { return mProfiles.active(); }
+    const RunProfile::Profile*    getActiveProfile() const {
+        return mProfiles.forRunType(static_cast<RunProfile::RunType>(mSettings.runType));
+    }
     void                          selectProfile(uint8_t idx);
 
 private:
