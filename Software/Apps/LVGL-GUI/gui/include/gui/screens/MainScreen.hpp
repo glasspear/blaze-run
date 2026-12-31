@@ -47,13 +47,21 @@ private:
     void confirm();
     void updateBackground();
     void updateRunTypeItem();
+    void updateIndoorItems();
+    uint16_t itemAt(uint16_t row) const;
+    uint16_t rowForItem(uint16_t id) const;
+    bool isIndoorTrack() const;
     /// Offer today's scheduled workout, once, when the list arrives.
     void checkTodayPrompt();
 
     bool mGpsFix = false;
     bool mArmed  = false;
     bool mRunWalk = false;  ///< Start runs Run/Walk (on, and no workout armed)
+    bool mShowIndoor = false;
     char mArmedName[64] = "";
+    char mTrackSizeTip[12] = "200m";
+    uint16_t mMenuCount = 0;
+    uint16_t mRowIds[Menu::ID_COUNT] {};
     WheelMenu::Item mItems[Menu::ID_COUNT] {};
 
     std::unique_ptr<Widgets::Title>           mTitle;

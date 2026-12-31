@@ -118,6 +118,7 @@ void TrackHoldConfirmScreen::animReadyCb(lv_anim_t* a)
     self->mFired = true;
     switch (self->mMode) {
         case Model::HoldConfirmMode::Finish:
+            self->mModel.setPendingOverrideDistanceM(0.0f);
             ScreenManager::instance().goTo(ScreenId::TrackSaved);
             break;
         case Model::HoldConfirmMode::EndWorkout:

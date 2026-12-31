@@ -122,6 +122,8 @@ void TrackScreen::buildFaceTotal()
     Theme::label(f, F::Italic18, "Distance", 0, 88, 240);
     mDistanceValue = Theme::label(f, F::SemiBold35, Strings::kNoValue, 53, 111, 134);
     mDistanceUnits = Theme::label(f, F::Regular18, Strings::kKm, 178, 129, 45, LV_TEXT_ALIGN_LEFT);
+    mTrackLapsLabel = Theme::label(f, F::Regular14, "", 0, 143, 240, LV_TEXT_ALIGN_CENTER, Color::CYAN);
+    lv_obj_add_flag(mTrackLapsLabel, LV_OBJ_FLAG_HIDDEN);
     Theme::hline(f, 35, 159, 170);
     mTimerValue = Theme::label(f, F::SemiBold35, "0:00:00", 35, 162, 170);
     Theme::label(f, F::Italic18, "Timer", 0, 204, 240);
@@ -481,6 +483,25 @@ void TrackScreen::onTrackData(const Track::Data& data)
     Fmt::distanceTotal(buf, sizeof(buf), Fmt::distUnits(data.distance, mIsImperial));
     lv_label_set_text(mDistanceValue, buf);
     lv_label_set_text(mDistanceUnits, Fmt::units(mIsImperial));
+    if (data.trackLapM > 0) {
+        char lapBuf[24];
+        if (data.manualLapMode) {
+            snprintf(lapBuf, sizeof(lapBuf), "Laps: %u", static_cast<unsigned>(data.manualLapCount));
+        } else {
+            const float estLaps = data.distance / static_cast<float>(data.trackLapM);
+            const unsigned whole = static_cast<unsigned>(estLaps);
+            const unsigned tenths = static_cast<unsigned>((estLaps - static_cast<float>(whole)) * 10.0f + 0.5f);
+            if (tenths >= 10u) {
+                snprintf(lapBuf, sizeof(lapBuf), "~%u.0 laps", whole + 1u);
+            } else {
+                snprintf(lapBuf, sizeof(lapBuf), "~%u.%u laps", whole, tenths);
+            }
+        }
+        lv_label_set_text(mTrackLapsLabel, lapBuf);
+        setHidden(mTrackLapsLabel, false);
+    } else {
+        setHidden(mTrackLapsLabel, true);
+    }
     Fmt::hms(buf, sizeof(buf), data.totalTime);
     lv_label_set_text(mTimerValue, buf);
 

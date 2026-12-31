@@ -151,6 +151,8 @@ public:
     const Track::Data& getTrackData() const;
     void saveLap();
     void saveTrack();
+    void setPendingOverrideDistanceM(float meters) { mPendingOverrideDistanceM = meters; }
+    float getPendingOverrideDistanceM() const { return mPendingOverrideDistanceM; }
     void discardTrack();
     bool isTrackSummaryAvailable() const;
     const ActivitySummary& getTrackSummary() const;
@@ -333,6 +335,7 @@ private:
     uint16_t                 mNavBreadcrumbCount = 0;
     Nav::AlertPayload        mPendingNavAlert    {};
     RunProfile::ProfileSet   mProfiles           {};
+    float                    mPendingOverrideDistanceM = 0.0f;
     WorkoutFace     mWorkoutFace    {};
     WorkoutStepInfo mWorkoutStep    {};
     WorkoutStepInfo mWorkoutNext    {};

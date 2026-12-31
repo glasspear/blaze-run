@@ -128,10 +128,12 @@ struct Settings {
     RunAlerts runAlerts {};  ///< Run/Walk, pace and heart-rate alerts.
 
     // [BLAZE-RUN] Silent by default, haptics on by default, Auto map zoom, Road run type.
-    bool    soundsEn    = false; ///< Buzzer sounds (GPS fix, laps, workouts, turns).
-    bool    vibroEn     = true;  ///< Vibration haptics.
-    uint8_t mapZoomMode = 0;     ///< 0=Auto, 1=100m, 2=250m, 3=500m.
-    uint8_t runType     = 0;     ///< 0=Road, 1=Trail, 2=Track, 3=Treadmill (GPS off).
+    bool     soundsEn          = false; ///< Buzzer sounds (GPS fix, laps, workouts, turns).
+    bool     vibroEn           = true;  ///< Vibration haptics.
+    uint8_t  mapZoomMode       = 0;     ///< 0=Auto, 1=100m, 2=250m, 3=500m.
+    uint8_t  runType           = 0;     ///< 0=Road, 1=Trail, 2=Track, 3=Treadmill, 4=Indoor Track.
+    bool     indoorManualLaps  = true;  ///< Manual lap counting on Indoor Track (cadence/stride backup).
+    uint16_t indoorTrackLapM   = 200;   ///< Indoor track lap length in meters (160/200/250/300/400).
 
 };
 

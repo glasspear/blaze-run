@@ -86,6 +86,8 @@ Service::Service(SDK::Kernel &kernel)
         , mBatteryVoltage(kernel.sys)
         , mWristTiltDetector()
         , mCalibrator(mKernel.fs)
+        , mCadenceModel(mKernel.fs)
+        , mTreadmillEstimator(mCadenceModel)
         , mSchedule(mKernel.fs)
 {
     mTimeCounter.init();
@@ -317,6 +319,12 @@ void Service::run()
 bool Service::isGpsEnabled() const
 {
     return RunProfile::runTypeUsesGps(static_cast<RunProfile::RunType>(mSettings.runType));
+}
+
+bool Service::isIndoorManualLapMode() const
+{
+    return static_cast<RunProfile::RunType>(mSettings.runType) == RunProfile::RunType::IndoorTrack &&
+           mSettings.indoorManualLaps;
 }
 
 void Service::syncGpsForRunType()
@@ -612,7 +620,7 @@ void Service::handleEvent(const CustomMessage::TrackStart& event)
 
 void Service::handleEvent(const CustomMessage::TrackStop& event)
 {
-    stopTrack(event.discard);
+    stopTrack(event.discard, event.overrideDistanceM);
     // After a run, a completed workout is no longer today's to offer. The
     // list itself is left as it is: the GUI may be reading it.
     sendWorkoutList();
@@ -662,7 +670,9 @@ void Service::handleEvent(const CustomMessage::ManualLap& /*event*/)
         // Not saved until the run resumes: the lap so far, from the counters
         // as saveLap() reads them -- the track data is the last tick's.
         const uint32_t lapMs   = static_cast<uint32_t>(mTimeCounter.getLapValueActive()) * 1000u + mLapCarryMs;
-        const float    lapM    = mDistanceCounter.getLapValueActive();
+        const float    lapM    = isIndoorManualLapMode()
+            ? static_cast<float>(mSettings.indoorTrackLapM)
+            : mDistanceCounter.getLapValueActive();
         const float    lapPace = getPace(speedFromTotals(lapM, static_cast<float>(lapMs) / 1000.0f),
                                          mSpeedCounter.getMinValid());
         SDK::send_msg<CustomMessage::LapEnded>(
@@ -880,8 +890,11 @@ ActivityWriter::RecordData Service::prepareRecordData()
 
     // The corrected speed of this tick rather than the display window, so the
     // records agree with max_speed. It is still the receiver's 10 s average.
-    fitRecord.set(ActivityWriter::RecordData::Field::SPEED, mSpeedFilter.hasCurrentSample());
-    fitRecord.speed        = mSpeedFilter.getInstantSpeed();
+    const bool  gpsOn     = isGpsEnabled();
+    const bool  spdValid  = gpsOn ? mSpeedFilter.hasCurrentSample() : mTreadmillEstimator.speedValid();
+    const float spdMps    = gpsOn ? mSpeedFilter.getInstantSpeed() : mTreadmillEstimator.speedMps();
+    fitRecord.set(ActivityWriter::RecordData::Field::SPEED, spdValid);
+    fitRecord.speed        = spdMps;
 
     fitRecord.set(ActivityWriter::RecordData::Field::ALTITUDE, mAltitudeCounter.isValid());
     fitRecord.altitude     = mAltitudeCounter.getCurrent();
@@ -917,8 +930,8 @@ ActivityWriter::RecordData Service::prepareRecordData()
     // record.step_length values.
     const SDK::Calibration::StrideMath::StepLength stepLen =
         SDK::Calibration::StrideMath::impliedStepLengthM(
-            mSpeedFilter.getInstantSpeed(),
-            mSpeedFilter.hasCurrentSample() && !mGpsDeadReckoning,
+            spdMps,
+            gpsOn ? (spdValid && !mGpsDeadReckoning) : spdValid,
             mRunningCadence.cadenceSpm, mRunningCadence.cadenceValid);
     fitRecord.set(ActivityWriter::RecordData::Field::STEP_LENGTH, stepLen.valid);
     fitRecord.stepLengthM = stepLen.meters;
@@ -936,6 +949,7 @@ void Service::sendInitialInfoToGui()
         if (msg.send(100) && msg.ok()) {
             mIsImperial = msg->imperialUnits;
             mTimeFormat12h = msg->timeFormat;
+            mHeightMeters = (msg->heightCm > 0) ? (static_cast<float>(msg->heightCm) / 100.0f) : 0.0f;
 
             if (msg->heartRateCount > CustomMessage::kHrThresholdsCount) {
                 msg->heartRateCount = CustomMessage::kHrThresholdsCount;
@@ -1023,10 +1037,16 @@ void Service::startTrack(std::time_t utc)
     mGpsDeadReckoning = false;
     mGpsCatchUp.reset();
     mLastCalibUtc     = 0;
-    mCalibrator.load();
-    if (mSettings.calibTraceEn) {
-        // Debug: per-tick CSV trace pulled over USB mass storage.
-        mCalibrator.enableTrace("../SharedData/stride_trace.csv");
+    mManualTrackLaps  = 0;
+    if (isGpsEnabled()) {
+        mCalibrator.load();
+        if (mSettings.calibTraceEn) {
+            // Debug: per-tick CSV trace pulled over USB mass storage.
+            mCalibrator.enableTrace("../SharedData/stride_trace.csv");
+        }
+    } else {
+        mCadenceModel.startSession(mHeightMeters);
+        mTreadmillEstimator.startSession();
     }
 
     mSessionNotEmpty = false;
@@ -1154,8 +1174,9 @@ void Service::processTrack()
     }
 
     // Distance, m
-    mTrackData.distance = mDistanceCounter.getValueActive();
-    mTrackData.lapDistance = mDistanceCounter.getLapValueActive();
+    const bool gpsOn        = isGpsEnabled();
+    const bool indoorManual = isIndoorManualLapMode();
+    const auto runType      = static_cast<RunProfile::RunType>(mSettings.runType);
 
     // Speed, m/s
     //
@@ -1173,17 +1194,41 @@ void Service::processTrack()
     // every statistic derives from the corrected speed, at a uniform 1 Hz. The
     // INSTANT value goes in, not the smoothed one, so a maximum keeps its peak.
     if (mTrackState == Track::State::ACTIVE) {
-        mSpeedFilter.tick(mGpsSpeedMs, mGpsSpeedValid && mGpsSpeedFresh,
-                          mGps.latitude, mGps.longitude, mGps.fix && mGpsPosFresh);
-        if (mSpeedFilter.hasCurrentSample()) {
-            // A tick can see two samples and the filter keeps the newest, so the
-            // maxima take the higher of it and the tick's peak, on the same scale.
-            const float peak = mGpsSpeedPeakMs * mSpeedFilter.getScale();
-            mSpeedCounter.add(std::max(mSpeedFilter.getInstantSpeed(), peak));
+        if (gpsOn) {
+            mSpeedFilter.tick(mGpsSpeedMs, mGpsSpeedValid && mGpsSpeedFresh,
+                              mGps.latitude, mGps.longitude, mGps.fix && mGpsPosFresh);
+            if (mSpeedFilter.hasCurrentSample()) {
+                // A tick can see two samples and the filter keeps the newest, so the
+                // maxima take the higher of it and the tick's peak, on the same scale.
+                const float peak = mGpsSpeedPeakMs * mSpeedFilter.getScale();
+                mSpeedCounter.add(std::max(mSpeedFilter.getInstantSpeed(), peak));
+            }
+        } else {
+            // [BLAZE-RUN] Indoor cadence->stride estimator (primary for Treadmill
+            // and Indoor Track Auto; live backup for Indoor Track Manual until first lap).
+            mTreadmillEstimator.tick(mRunningCadence.cadenceSpm, mRunningCadence.cadenceValid, 1.0f);
+            if (!indoorManual || mManualTrackLaps == 0) {
+                mDistanceCounter.add(mTreadmillEstimator.distanceM());
+            }
+            const float indoorSpd = mTreadmillEstimator.speedMps();
+            if (mTreadmillEstimator.speedValid() &&
+                indoorSpd >= mSpeedCounter.getMinValid() &&
+                indoorSpd <= mSpeedCounter.getMaxValid()) {
+                mSpeedCounter.add(indoorSpd);
+            }
         }
     }
+
+    mTrackData.distance = (indoorManual && mManualTrackLaps > 0)
+        ? static_cast<float>(mManualTrackLaps) * static_cast<float>(mSettings.indoorTrackLapM)
+        : mDistanceCounter.getValueActive();
+    mTrackData.lapDistance    = mDistanceCounter.getLapValueActive();
+    mTrackData.trackLapM      = (runType == RunProfile::RunType::IndoorTrack) ? mSettings.indoorTrackLapM : 0;
+    mTrackData.manualLapMode  = indoorManual;
+    mTrackData.manualLapCount = mManualTrackLaps;
+
     // [BLAZE-RUN] Hysteresis-based GPS auto-pause for outdoor free runs only.
-    const bool allowAutoPause = !mIntervalsMode && !mWorkoutMode && isGpsEnabled();
+    const bool allowAutoPause = !mIntervalsMode && !mWorkoutMode && gpsOn;
     const AutoPause::Action apAction = mAutoPause.tick(
         mSettings.autoPauseEn,
         allowAutoPause,
@@ -1204,7 +1249,9 @@ void Service::processTrack()
     mGpsSpeedFresh  = false;
     mGpsPosFresh    = false;
     mGpsSpeedPeakMs = 0.0f;
-    mTrackData.speed = mSpeedFilter.getSpeed();
+    mTrackData.speed = gpsOn
+        ? mSpeedFilter.getSpeed()
+        : (mTreadmillEstimator.speedValid() ? mTreadmillEstimator.speedMps() : 0.0f);
 
     mTrackData.avgSpeed    = speedFromTotals(mTrackData.distance, mTrackData.totalTime);
     mTrackData.maxSpeed    = mSpeedCounter.getMaximum();
@@ -1214,7 +1261,9 @@ void Service::processTrack()
 
     // Pace, s/m
     const float kMinSpeed = mSpeedCounter.getMinValid();
-    mTrackData.pace = mSpeedFilter.getPace();
+    mTrackData.pace = gpsOn
+        ? mSpeedFilter.getPace()
+        : (mTreadmillEstimator.speedValid() ? getPace(mTreadmillEstimator.speedMps(), kMinSpeed) : 0.0f);
     mTrackData.avgPace = getPace(mTrackData.avgSpeed, kMinSpeed);
     mTrackData.lapPace = getPace(mTrackData.avgLapSpeed, kMinSpeed);
 
@@ -1341,13 +1390,20 @@ void Service::saveLap(const LapEnd& end, float autoLapDistanceM)
     // keeps lap boundaries on the km/mi grid and makes the reported lap pace
     // agree with the lap duration. A workout step that ran out does the same
     // with what was run beyond its end.
-    const bool  gridLap     = autoLapDistanceM > 0.0f;
-    const bool  stepLap     = end.ranOut;
-    const float counted     = mDistanceCounter.getLapValueActive();
-    const float lapDistance = gridLap ? autoLapDistanceM
-                            : stepLap ? std::min(end.stepM, counted)
-                                      : counted;
-    const float lapSpeed    = speedFromTotals(lapDistance, lapTime);
+    const bool  gridLap      = autoLapDistanceM > 0.0f;
+    const bool  stepLap      = end.ranOut;
+    const bool  manualTrack  = isIndoorManualLapMode() && end.trigger == SDK::Fit::LapTrigger::Manual;
+    const float counted      = mDistanceCounter.getLapValueActive();
+    float lapDistance        = gridLap ? autoLapDistanceM
+                             : stepLap ? std::min(end.stepM, counted)
+                                       : counted;
+    if (manualTrack) {
+        ++mManualTrackLaps;
+        lapDistance = static_cast<float>(mSettings.indoorTrackLapM);
+        mTrackData.manualLapCount = mManualTrackLaps;
+        mTrackData.distance = static_cast<float>(mManualTrackLaps) * static_cast<float>(mSettings.indoorTrackLapM);
+    }
+    const float lapSpeed     = speedFromTotals(lapDistance, lapTime);
 
     // Accumulate lap into summary. Its whole seconds are rounded, as the
     // summary rounds the pace, so a 1 km lap's time and pace read the same.
@@ -1431,9 +1487,12 @@ void Service::buildPartialSummary()
 {
     // Same end instant as the FIT session, so the .json summary and the
     // .fit for one activity do not disagree by the trimmed tail.
+    const float totalDist = (isIndoorManualLapMode() && mManualTrackLaps > 0)
+        ? static_cast<float>(mManualTrackLaps) * static_cast<float>(mSettings.indoorTrackLapM)
+        : mDistanceCounter.getValueActive();
     mSummary.utc       = mTimeCounter.getEndValue();
     mSummary.time      = mTimeCounter.getValueActive();
-    mSummary.distance  = mDistanceCounter.getValueActive();
+    mSummary.distance  = totalDist;
     mSummary.speedAvg  = speedFromTotals(mSummary.distance, mSummary.time);
     mSummary.elevation = mAltitudeCounter.getAscent();
     mSummary.paceAvg   = getPace(mSummary.speedAvg, mSpeedCounter.getMinValid());
@@ -1442,7 +1501,7 @@ void Service::buildPartialSummary()
     mSummary.map       = mTrackMapBuilder.build(skMapMaxPoints);
 }
 
-void Service::stopTrack(bool discard)
+void Service::stopTrack(bool discard, float overrideDistanceM)
 {
     if (mTrackState == Track::State::INACTIVE) {
         return;
@@ -1474,6 +1533,20 @@ void Service::stopTrack(bool discard)
 
         buildPartialSummary();
 
+        float finalDistanceM = mSummary.distance;
+        if (overrideDistanceM > 0.0f) {
+            if (!isGpsEnabled()) {
+                (void)mCadenceModel.applyPostRunCalibration(
+                    mTreadmillEstimator.stepHistogram(),
+                    mTreadmillEstimator.estimatedDistanceM(),
+                    overrideDistanceM);
+            }
+            finalDistanceM     = overrideDistanceM;
+            mSummary.distance  = finalDistanceM;
+            mSummary.speedAvg  = speedFromTotals(mSummary.distance, mSummary.time);
+            mSummary.paceAvg   = getPace(mSummary.speedAvg, mSpeedCounter.getMinValid());
+        }
+
         // Save FIT file
         ActivityWriter::TrackData fitTrack{};
 
@@ -1486,7 +1559,7 @@ void Service::stopTrack(bool discard)
         fitTrack.duration  = mTimeCounter.getValueActive();
         fitTrack.elapsed   = mTimeCounter.getValueTotal() - tailSec;
 
-        fitTrack.distance  = mDistanceCounter.getValueActive();
+        fitTrack.distance  = finalDistanceM;
 
         fitTrack.speedAvg  = speedFromTotals(fitTrack.distance, fitTrack.duration);
         fitTrack.speedMax  = mSpeedCounter.getMaximum();
@@ -1551,9 +1624,11 @@ void Service::stopTrack(bool discard)
     // returns false both when nothing was accepted (nothing to persist) and on
     // a real write failure; only the latter is worth flagging, so gate the log
     // on having had accepted samples this session.
-    const bool hadCalibData = mCalibrator.acceptedThisSession() > 0;
-    if (!mCalibrator.finalise() && hadCalibData) {
-        LOG_ERROR("Stride calibrator finalise failed; LUT not persisted\n");
+    if (isGpsEnabled()) {
+        const bool hadCalibData = mCalibrator.acceptedThisSession() > 0;
+        if (!mCalibrator.finalise() && hadCalibData) {
+            LOG_ERROR("Stride calibrator finalise failed; LUT not persisted\n");
+        }
     }
 
     disconnect();
@@ -1575,6 +1650,9 @@ void Service::pauseTrack(bool pause)
         mActivityWriter.pause(mTimeCounter.getCurrent());
 
         mCalibrator.pause();   // stop ingesting, reset steady-state counter
+        if (!isGpsEnabled()) {
+            mTreadmillEstimator.pause();
+        }
 
         mTrackState = Track::State::PAUSED;
         LOG_INFO("Track paused. UTC: %u\n", static_cast<uint32_t>(mTimeCounter.getCurrent()));
@@ -1613,6 +1691,9 @@ void Service::pauseTrack(bool pause)
 
         mCalibrator.resume();  // restart steady-state counter from zero
         mLastCalibUtc = 0;     // avoid a spurious cross-pause delta_t
+        if (!isGpsEnabled()) {
+            mTreadmillEstimator.resume();
+        }
 
         mTrackState = Track::State::ACTIVE;
         LOG_INFO("Track resumed. UTC: %u\n", static_cast<uint32_t>(mTimeCounter.getCurrent()));
@@ -2073,10 +2154,13 @@ SDK::Workout::Zone Service::targetZone() const
 
 void Service::processWorkout()
 {
-    const float    speedMs   = mSpeedFilter.getSpeed();
+    const bool     gpsOn     = isGpsEnabled();
+    const float    speedMs   = gpsOn ? mSpeedFilter.getSpeed() : mTreadmillEstimator.speedMps();
+    const bool     spdHas    = gpsOn ? mSpeedFilter.hasCurrentSample() : mTreadmillEstimator.speedValid();
+    const bool     spdValid  = gpsOn ? (mSpeedFilter.isValid() && mGpsCatchUp.caughtUp())
+                                     : mTreadmillEstimator.speedValid();
     const uint32_t speedMmps = speedMs > 0.0f ? static_cast<uint32_t>(speedMs * 1000.0f) : 0u;
-    const auto how = mEngine.update(activeTimeMs(), activeDistanceCm(), speedMmps,
-                                    mSpeedFilter.hasCurrentSample());
+    const auto how = mEngine.update(activeTimeMs(), activeDistanceCm(), speedMmps, spdHas);
     if (how != SDK::Workout::Engine::Change::None) {
         onWorkoutStepEnded(how);
         return;
@@ -2087,8 +2171,7 @@ void Service::processWorkout()
     // The filter's validity rides over a second that brings no fresh sample;
     // the gauge treats a false as a lost signal, and so it must stay until
     // the distance across a lost fix has come in.
-    mSpeedGauge.tick(speedMs, mSpeedFilter.isValid() && mGpsCatchUp.caughtUp(),
-                     st.stepDistanceCm);
+    mSpeedGauge.tick(speedMs, spdValid, st.stepDistanceCm);
     mHrGauge.tick(mHrCounter.getCurrent(), hasFreshTrustedHr());
 
     const auto alert = mZoneAlerts.tick(targetZone());
@@ -2338,11 +2421,14 @@ void Service::playZoneAlert(SDK::Workout::ZoneAlerts::Alert alert, bool twice)
 
 void Service::processRunAlerts()
 {
+    const bool gpsOn = isGpsEnabled();
     RunAlerts::Input in;
-    in.speedMps   = mSpeedFilter.getSpeed();
+    in.speedMps   = gpsOn ? mSpeedFilter.getSpeed() : mTreadmillEstimator.speedMps();
     // As the workout's pace gauge has it (processWorkout()), and no reading
-    // without a fix.
-    in.speedValid = mSpeedFilter.isValid() && mGpsCatchUp.caughtUp() && mGps.fix;
+    // without a fix when GPS is enabled.
+    in.speedValid = gpsOn
+        ? (mSpeedFilter.isValid() && mGpsCatchUp.caughtUp() && mGps.fix)
+        : mTreadmillEstimator.speedValid();
     in.distanceCm = activeDistanceCm();
     in.hrBpm      = mHrCounter.getCurrent();
     // No reading once the sensor has been quiet for skHrFreshMs.

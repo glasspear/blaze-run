@@ -290,12 +290,15 @@ void Model::saveLap()
 
 void Model::saveTrack()
 {
-    SDK::send_msg<CustomMessage::TrackStop>(mKernel, false);
+    const float overrideM = mPendingOverrideDistanceM;
+    mPendingOverrideDistanceM = 0.0f;
+    SDK::send_msg<CustomMessage::TrackStop>(mKernel, false, overrideM);
 }
 
 void Model::discardTrack()
 {
-    SDK::send_msg<CustomMessage::TrackStop>(mKernel, true);
+    mPendingOverrideDistanceM = 0.0f;
+    SDK::send_msg<CustomMessage::TrackStop>(mKernel, true, 0.0f);
 }
 
 bool Model::isTrackSummaryAvailable() const

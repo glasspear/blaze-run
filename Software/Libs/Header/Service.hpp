@@ -16,6 +16,8 @@
 #include "SDK/Filters/SimpleLPF.hpp"
 
 #include "SDK/Calibration/OutdoorStrideCalibrator.hpp"
+#include "SDK/Calibration/CadenceStrideModel.hpp"
+#include "SDK/Calibration/TreadmillSpeedEstimator.hpp"
 
 #include "SDK/Fit/FitWorkoutReader.hpp"
 #include "SDK/Workout/Intervals.hpp"
@@ -228,6 +230,11 @@ private:
     // -- Outdoor stride calibrator ---------------------------------------
 
     SDK::Calibration::OutdoorStrideCalibrator mCalibrator;
+    // [BLAZE-RUN] Indoor cadence->stride estimator for Treadmill and Indoor Track.
+    SDK::Calibration::CadenceStrideModel      mCadenceModel;
+    SDK::Calibration::TreadmillSpeedEstimator mTreadmillEstimator;
+    float                                     mHeightMeters = 0.0f;
+    uint16_t                                  mManualTrackLaps = 0;
 
     // -- Structured workouts --------------------------------------------------
 
@@ -280,6 +287,7 @@ private:
     void connectSensors(); // All except GPS
     void disconnect();
     bool isGpsEnabled() const;
+    bool isIndoorManualLapMode() const;
     void syncGpsForRunType();
     void onStartGUI();
     void onStopGUI();
@@ -333,7 +341,7 @@ private:
         std::time_t          pausedAtUtc  = 0;
     };
     void saveLap(const LapEnd& end, float autoLapDistanceM = 0.0f);
-    void stopTrack(bool discard);
+    void stopTrack(bool discard, float overrideDistanceM = 0.0f);
     void pauseTrack(bool pause);
     void buildPartialSummary();
     ActivityWriter::RecordData prepareRecordData();

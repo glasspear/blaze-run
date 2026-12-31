@@ -55,8 +55,8 @@ struct Position {
 // -----------------------------------------------------------------------------
 
 struct Root {
-    // [BLAZE-RUN] Add ID_RUN_TYPE and ID_ROUTES right after Start.
-    enum Id { ID_START = 0, ID_RUN_TYPE, ID_ROUTES, ID_WORKOUTS, ID_INTERVALS, ID_SETTINGS,
+    // [BLAZE-RUN] Add ID_RUN_TYPE, Indoor Track options (shown conditionally), and ID_ROUTES.
+    enum Id { ID_START = 0, ID_RUN_TYPE, ID_LAP_MODE, ID_TRACK_SIZE, ID_ROUTES, ID_WORKOUTS, ID_INTERVALS, ID_SETTINGS,
               ID_COUNT, ID_DEFAULT = ID_START };
 
     // The workout list: a Free run row while a workout is armed, then one
@@ -196,8 +196,16 @@ struct TrackView {
     // Lap shows only in a free run, End workout only while a structured
     // workout runs, Map Zoom only while a route is armed.
     struct Action {
-        enum Id { ID_RESUME = 0, ID_LAP, ID_END_WORKOUT, ID_MAP_ZOOM, ID_SUMMARY, ID_SAVE, ID_DISCARD,
+        enum Id { ID_RESUME = 0, ID_LAP, ID_END_WORKOUT, ID_MAP_ZOOM, ID_SUMMARY, ID_EDIT_DIST, ID_SAVE, ID_DISCARD,
                   ID_COUNT, ID_DEFAULT = ID_RESUME };
+    };
+
+    // [BLAZE-RUN] Post-run distance calibration / override picker (km or mi, 0.01 step).
+    struct DistanceCalibPicker {
+        static constexpr uint16_t kMaxWholeKm = 99;
+        static constexpr uint16_t kMaxWholeMi = 62;
+        static constexpr float    kFracStep   = 0.01f;
+        static constexpr uint16_t kCountFrac  = 100;
     };
 };
 

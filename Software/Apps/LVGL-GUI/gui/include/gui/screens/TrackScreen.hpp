@@ -99,6 +99,7 @@ private:
     lv_obj_t* mPaceValue     = nullptr;
     lv_obj_t* mDistanceValue = nullptr;
     lv_obj_t* mDistanceUnits = nullptr;
+    lv_obj_t* mTrackLapsLabel = nullptr;
     lv_obj_t* mTimerValue    = nullptr;
 
     // Lap face

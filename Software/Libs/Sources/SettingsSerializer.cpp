@@ -148,6 +148,8 @@ bool SettingsSerializer::save(const Settings &settings)
     writer.add("vibro_en",          settings.vibroEn);
     writer.add("map_zoom",          settings.mapZoomMode);
     writer.add("run_type",          settings.runType);
+    writer.add("indoor_manual_laps", settings.indoorManualLaps);
+    writer.add("indoor_track_lap_m", settings.indoorTrackLapM);
 
     writer.startMap("intervals");
     writer.add("repeats_num",   settings.intervals.repeatsNum);
@@ -286,6 +288,8 @@ bool SettingsSerializer::load(Settings &settings)
     settings.vibroEn = true;
     settings.mapZoomMode = 0;
     settings.runType = 0;
+    settings.indoorManualLaps = true;
+    settings.indoorTrackLapM = 200;
     reader.get("sounds_en", settings.soundsEn);
     reader.get("vibro_en", settings.vibroEn);
     uint8_t mz = 0;
@@ -293,8 +297,13 @@ bool SettingsSerializer::load(Settings &settings)
         settings.mapZoomMode = mz;
     }
     uint8_t rt = 0;
-    if (reader.get("run_type", rt) && rt <= 3) {
+    if (reader.get("run_type", rt) && rt <= 4) {
         settings.runType = rt;
+    }
+    reader.get("indoor_manual_laps", settings.indoorManualLaps);
+    uint16_t lapM = 200;
+    if (reader.get("indoor_track_lap_m", lapM) && lapM >= 100 && lapM <= 1000) {
+        settings.indoorTrackLapM = lapM;
     }
 
     delete[] buffer;

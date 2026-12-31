@@ -37,6 +37,15 @@ int main()
                 "screens": [
                     { "layout": 2, "fields": ["timer", "hr"] }
                 ]
+            },
+            {
+                "id": "indoor_track",
+                "name": "Indoor Track",
+                "run_type": "indoor_track",
+                "show_map": false,
+                "screens": [
+                    { "layout": 2, "fields": ["laps", "timer"] }
+                ]
             }
         ]
     })";
@@ -44,7 +53,7 @@ int main()
     RunProfile::ProfileSet ps;
     assert(RunProfile::loadFromMemory(sample, std::strlen(sample), ps));
     assert(ps.loaded);
-    assert(ps.profileCount == 3);
+    assert(ps.profileCount == 4);
     assert(ps.activeIndex == 1);
     assert(ps.weightKg > 73.0f && ps.weightKg < 74.0f);
 
@@ -67,7 +76,16 @@ int main()
     assert(!RunProfile::runTypeUsesGps(ps.profiles[2].runType));
     assert(RunProfile::runTypeFitSubSport(ps.profiles[2].runType) == 1);
     assert(RunProfile::runTypeFitSubSport(RunProfile::RunType::Track) == 4);
+    assert(RunProfile::runTypeUsesGps(RunProfile::RunType::Track));
     assert(std::strcmp(RunProfile::runTypeLabel(RunProfile::RunType::Treadmill), "Treadmill") == 0);
+
+    assert(ps.profiles[3].runType == RunProfile::RunType::IndoorTrack);
+    assert(!RunProfile::runTypeUsesGps(ps.profiles[3].runType));
+    assert(RunProfile::runTypeFitSubSport(ps.profiles[3].runType) == 4);
+    assert(std::strcmp(RunProfile::runTypeLabel(RunProfile::RunType::IndoorTrack), "Indoor Track") == 0);
+    assert(ps.profiles[3].screens[0].fields[0] == RunProfile::FieldId::Laps);
+    assert(std::strcmp(RunProfile::fieldLabel(RunProfile::FieldId::Laps), "Laps") == 0);
+    assert(RunProfile::runTypeFromName("indoor_track") == RunProfile::RunType::IndoorTrack);
 
     // Invalid / empty JSON fails cleanly.
     RunProfile::ProfileSet empty;

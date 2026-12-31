@@ -49,6 +49,7 @@
 // [BLAZE-RUN]
 #include "gui/nav/RouteListScreen.hpp"
 #include "gui/nav/TrackNavAlertScreen.hpp"
+#include "gui/screens/TrackDistanceCalibScreen.hpp"
 
 ScreenManager& ScreenManager::instance()
 {
@@ -252,6 +253,7 @@ Screen* ScreenManager::create(ScreenId id)
         case ScreenId::TrackRunAlert:             return new TrackRunAlertScreen(m);
         // [BLAZE-RUN]
         case ScreenId::TrackNavAlert:             return new TrackNavAlertScreen(m);
+        case ScreenId::TrackDistanceCalib:        return new TrackDistanceCalibScreen(m);
         case ScreenId::TrackSaved:                return new TrackResultScreen(m, TrackResultScreen::Result::Saved);
         case ScreenId::TrackDiscarded:            return new TrackResultScreen(m, TrackResultScreen::Result::Discarded);
         case ScreenId::TrackStartFailed:          return new TrackResultScreen(m, TrackResultScreen::Result::StartFailed);

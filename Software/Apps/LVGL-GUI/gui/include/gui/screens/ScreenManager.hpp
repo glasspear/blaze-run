@@ -72,6 +72,7 @@ enum class ScreenId : uint8_t {
     TrackRunAlert,
     // [BLAZE-RUN] Auto-popup turn / off-course alert
     TrackNavAlert,
+    TrackDistanceCalib,
     TrackSaved,
     TrackDiscarded,
     TrackStartFailed,

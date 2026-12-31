@@ -27,6 +27,10 @@ const WheelMenu::Item kItems[App::MenuNav::Root::ID_COUNT] = {
     { Style::Simple, "Start", nullptr, &poppins_semibold_35 },
     // [BLAZE-RUN] ID_RUN_TYPE: cycle profile (when synced from Blaze) or run type (standalone)
     { Style::Tip, "Run Type", nullptr, &poppins_semibold_25, "Road", Color::WHITE, false, nullptr, {}, nullptr, {}, "Road" },
+    // [BLAZE-RUN] ID_LAP_MODE (Indoor Track only)
+    { Style::Tip, "Lap Count", nullptr, &poppins_semibold_25, "Manual", Color::WHITE, false, nullptr, {}, nullptr, {}, "Manual" },
+    // [BLAZE-RUN] ID_TRACK_SIZE (Indoor Track only)
+    { Style::Tip, "Track Size", nullptr, &poppins_semibold_25, "200m", Color::WHITE, false, nullptr, {}, nullptr, {}, "200m" },
     // [BLAZE-RUN] ID_ROUTES
     { Style::Simple, "Routes" },
     // ID_WORKOUTS
@@ -38,19 +42,50 @@ const WheelMenu::Item kItems[App::MenuNav::Root::ID_COUNT] = {
     // ID_SETTINGS
     { Style::Simple, "Settings" },
 };
+
+constexpr uint16_t kTrackSizes[] = { 160, 200, 250, 300, 400 };
+constexpr size_t kTrackSizeCount = sizeof(kTrackSizes) / sizeof(kTrackSizes[0]);
 } // namespace
 
 MainScreen::MainScreen(Model& model)
     : Screen(model)
 {
-    for (uint16_t i = 0; i < Menu::ID_COUNT; ++i) {
-        mItems[i] = kItems[i];
+}
+
+bool MainScreen::isIndoorTrack() const
+{
+    return static_cast<RunProfile::RunType>(mModel.getSettings().runType) == RunProfile::RunType::IndoorTrack;
+}
+
+uint16_t MainScreen::itemAt(uint16_t row) const
+{
+    return (row < mMenuCount) ? mRowIds[row] : Menu::ID_START;
+}
+
+uint16_t MainScreen::rowForItem(uint16_t id) const
+{
+    for (uint16_t r = 0; r < mMenuCount; ++r) {
+        if (mRowIds[r] == id) {
+            return r;
+        }
     }
+    return 0;
 }
 
 void MainScreen::build()
 {
-    mMenu      = std::make_unique<WheelMenu>(mRoot, mItems, Menu::ID_COUNT);
+    mShowIndoor = isIndoorTrack();
+    mMenuCount = 0;
+    for (uint16_t id = 0; id < Menu::ID_COUNT; ++id) {
+        if (!mShowIndoor && (id == Menu::ID_LAP_MODE || id == Menu::ID_TRACK_SIZE)) {
+            continue;
+        }
+        mRowIds[mMenuCount] = id;
+        mItems[mMenuCount]  = kItems[id];
+        ++mMenuCount;
+    }
+
+    mMenu      = std::make_unique<WheelMenu>(mRoot, mItems, mMenuCount);
     // As in MainView::onAnimationMiddle: the lens and R1 hint change half way
     // through the slide, when the incoming item is about to take the centre.
     mMenu->setSlideMidCallback(
@@ -65,12 +100,13 @@ void MainScreen::build()
 
 void MainScreen::onShow()
 {
-    mMenu->select(mModel.menu().get());
+    mMenu->select(rowForItem(mModel.menu().get()));
     mModel.menu().resetChildren();
     mModel.resetIdleTimer();
     onGpsFix(mModel.hasGpsFix());
     onAccessoryStatus(mModel.getAccessoryState(), "");
     updateRunTypeItem();
+    updateIndoorItems();
     onWorkoutList();
     updateBackground();
 }
@@ -121,20 +157,48 @@ void MainScreen::updateRunTypeItem()
     const char* label = (ps.loaded && ps.profileCount > 1 && mModel.getActiveProfile())
         ? mModel.getActiveProfile()->name
         : RunProfile::runTypeLabel(static_cast<RunProfile::RunType>(mModel.getSettings().runType));
-    mItems[Menu::ID_RUN_TYPE].tip     = label;
-    mItems[Menu::ID_RUN_TYPE].itemTip = label;
+    const uint16_t r = rowForItem(Menu::ID_RUN_TYPE);
+    mItems[r].tip     = label;
+    mItems[r].itemTip = label;
+}
+
+void MainScreen::updateIndoorItems()
+{
+    if (!mShowIndoor) {
+        return;
+    }
+    const Settings& sett = mModel.getSettings();
+    const char* lapMode = sett.indoorManualLaps ? "Manual" : "Auto";
+    const uint16_t rLap = rowForItem(Menu::ID_LAP_MODE);
+    mItems[rLap].tip     = lapMode;
+    mItems[rLap].itemTip = lapMode;
+
+    snprintf(mTrackSizeTip, sizeof(mTrackSizeTip), "%um", static_cast<unsigned>(sett.indoorTrackLapM));
+    const uint16_t rSize = rowForItem(Menu::ID_TRACK_SIZE);
+    mItems[rSize].tip     = mTrackSizeTip;
+    mItems[rSize].itemTip = mTrackSizeTip;
 }
 
 void MainScreen::onSettings(const Settings& /*settings*/)
 {
+    if (isIndoorTrack() != mShowIndoor) {
+        ScreenManager::instance().goTo(ScreenId::Main);
+        return;
+    }
     updateRunTypeItem();
+    updateIndoorItems();
     onWorkoutList();
     updateBackground();
 }
 
 void MainScreen::onProfilesUpdate()
 {
+    if (isIndoorTrack() != mShowIndoor) {
+        ScreenManager::instance().goTo(ScreenId::Main);
+        return;
+    }
     updateRunTypeItem();
+    updateIndoorItems();
     onWorkoutList();
     updateBackground();
 }
@@ -149,7 +213,7 @@ void MainScreen::checkTodayPrompt()
 
 void MainScreen::onHide()
 {
-    mModel.menu().set(mMenu->selected());
+    mModel.menu().set(itemAt(mMenu->selected()));
 }
 
 void MainScreen::onKey(uint8_t code)
@@ -166,7 +230,7 @@ void MainScreen::onKey(uint8_t code)
 
 void MainScreen::confirm()
 {
-    switch (mMenu->selected()) {
+    switch (itemAt(mMenu->selected())) {
         case Menu::ID_START: {
             const bool gpsOptional = !RunProfile::runTypeUsesGps(
                 static_cast<RunProfile::RunType>(mModel.getSettings().runType));
@@ -187,6 +251,7 @@ void MainScreen::confirm()
             break;
         }
         case Menu::ID_RUN_TYPE: {
+            const bool wasIndoor = mShowIndoor;
             const RunProfile::ProfileSet& ps = mModel.getProfiles();
             if (ps.loaded && ps.profileCount > 1) {
                 mModel.selectProfile(static_cast<uint8_t>((ps.activeIndex + 1) % ps.profileCount));
@@ -196,9 +261,37 @@ void MainScreen::confirm()
                     (sett.runType + 1) % static_cast<uint8_t>(RunProfile::RunType::Count));
                 mModel.saveSettings(sett);
             }
+            if (isIndoorTrack() != wasIndoor) {
+                ScreenManager::instance().goTo(ScreenId::Main);
+                return;
+            }
             updateRunTypeItem();
+            updateIndoorItems();
             onWorkoutList();
             updateBackground();
+            break;
+        }
+        case Menu::ID_LAP_MODE: {
+            Settings sett = mModel.getSettings();
+            sett.indoorManualLaps = !sett.indoorManualLaps;
+            mModel.saveSettings(sett);
+            updateIndoorItems();
+            mMenu->refresh();
+            break;
+        }
+        case Menu::ID_TRACK_SIZE: {
+            Settings sett = mModel.getSettings();
+            size_t idx = 0;
+            for (size_t i = 0; i < kTrackSizeCount; ++i) {
+                if (kTrackSizes[i] == sett.indoorTrackLapM) {
+                    idx = i;
+                    break;
+                }
+            }
+            sett.indoorTrackLapM = kTrackSizes[(idx + 1) % kTrackSizeCount];
+            mModel.saveSettings(sett);
+            updateIndoorItems();
+            mMenu->refresh();
             break;
         }
         case Menu::ID_ROUTES:
@@ -223,17 +316,17 @@ void MainScreen::confirm()
 
 void MainScreen::updateBackground()
 {
-    // Start without a fix is greyed out and R1 hidden (unless Treadmill mode turns GPS off).
+    // Start without a fix is greyed out and R1 hidden (unless Treadmill / Indoor Track turns GPS off).
     const bool gpsOptional = !RunProfile::runTypeUsesGps(
         static_cast<RunProfile::RunType>(mModel.getSettings().runType));
-    const bool startBlocked = mMenu->selected() == Menu::ID_START && !mGpsFix && !gpsOptional;
+    const bool startBlocked = itemAt(mMenu->selected()) == Menu::ID_START && !mGpsFix && !gpsOptional;
     mMenu->setBackground(startBlocked ? Color::GRAY_DARK : Color::TEAL_DARK);
     mButtons->setR1(startBlocked ? Widgets::Buttons::NONE : Widgets::Buttons::AMBER);
 }
 
 void MainScreen::onIdleTimeout()
 {
-    if (mMenu->selected() != Menu::ID_START) {
+    if (itemAt(mMenu->selected()) != Menu::ID_START) {
         mModel.exitApp();
     }
 }

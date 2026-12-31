@@ -158,6 +158,19 @@ void formatField(RunProfile::FieldId id,
         case RunProfile::FieldId::Battery:
             std::snprintf(valBuf, valCap, "%u%%", static_cast<unsigned>(batteryPct));
             break;
+        case RunProfile::FieldId::Laps:
+            if (data.trackLapM > 0 && data.manualLapMode) {
+                std::snprintf(valBuf, valCap, "%u", static_cast<unsigned>(data.manualLapCount));
+                std::strncpy(unitBuf, "laps", unitCap - 1);
+            } else if (data.trackLapM > 0) {
+                const float estLaps = data.distance / static_cast<float>(data.trackLapM);
+                Fmt::fixed(valBuf, valCap, estLaps, 1);
+                std::strncpy(unitBuf, "~laps", unitCap - 1);
+            } else {
+                std::snprintf(valBuf, valCap, "%u", static_cast<unsigned>(data.lapNum + 1));
+                std::strncpy(unitBuf, "lap", unitCap - 1);
+            }
+            break;
         default:
             std::strncpy(valBuf, Strings::kNoValue, valCap - 1);
             break;

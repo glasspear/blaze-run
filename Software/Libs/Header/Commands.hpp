@@ -482,16 +482,19 @@ namespace CustomMessage {
     };
 
     struct TrackStop : public SDK::MessageBase {
-        bool discard;   // If true, tarck will be discarded, otherwise saved
+        bool  discard;           // If true, track will be discarded, otherwise saved
+        float overrideDistanceM; // [BLAZE-RUN] > 0 overrides distance (and calibrates indoor stride)
         TrackStop()
             : SDK::MessageBase(TRACK_STOP)
             , discard(false)
+            , overrideDistanceM(0.0f)
         {}
 
-        explicit TrackStop(bool discard)
+        explicit TrackStop(bool discard, float overrideDistanceM = 0.0f)
             : TrackStop()
         {
-            this->discard = discard;
+            this->discard           = discard;
+            this->overrideDistanceM = overrideDistanceM;
         }
     };
 
@@ -528,6 +531,7 @@ namespace CustomMessage {
     static_assert(sizeof(AccessoryStatusUpd) <= 256, "AccessoryStatusUpd must fit a message block");
     static_assert(sizeof(WorkoutList) <= 256, "WorkoutList must fit a message block");
     static_assert(sizeof(WorkoutDetails) <= 256, "WorkoutDetails must fit a message block");
+    static_assert(sizeof(TrackStop) <= 256, "TrackStop must fit a message block");
     static_assert(sizeof(SettingsSave) <= 256, "SettingsSave must fit a message block");
     static_assert(sizeof(TrackStart) <= 256, "TrackStart must fit a message block");
     static_assert(sizeof(WorkoutDetailsRequest) <= 256, "WorkoutDetailsRequest must fit a message block");

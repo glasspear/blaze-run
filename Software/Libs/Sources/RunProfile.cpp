@@ -289,9 +289,11 @@ bool parseProfile(Cursor& c, Profile& prof)
 RunType runTypeFromName(const char* name)
 {
     if (!name) return RunType::Road;
-    if (std::strcmp(name, "trail") == 0 || std::strcmp(name, "Trail") == 0)         return RunType::Trail;
-    if (std::strcmp(name, "track") == 0 || std::strcmp(name, "Track") == 0)         return RunType::Track;
-    if (std::strcmp(name, "treadmill") == 0 || std::strcmp(name, "Treadmill") == 0) return RunType::Treadmill;
+    if (std::strcmp(name, "trail") == 0 || std::strcmp(name, "Trail") == 0)               return RunType::Trail;
+    if (std::strcmp(name, "track") == 0 || std::strcmp(name, "Track") == 0)               return RunType::Track;
+    if (std::strcmp(name, "treadmill") == 0 || std::strcmp(name, "Treadmill") == 0)       return RunType::Treadmill;
+    if (std::strcmp(name, "indoor_track") == 0 || std::strcmp(name, "Indoor Track") == 0 ||
+        std::strcmp(name, "indoor track") == 0)                                           return RunType::IndoorTrack;
     return RunType::Road;
 }
 
@@ -315,6 +317,7 @@ FieldId fieldFromName(const char* name)
     if (std::strcmp(name, "calories") == 0)  return FieldId::Calories;
     if (std::strcmp(name, "clock") == 0)     return FieldId::Clock;
     if (std::strcmp(name, "battery") == 0)   return FieldId::Battery;
+    if (std::strcmp(name, "laps") == 0)      return FieldId::Laps;
     return FieldId::Timer;
 }
 

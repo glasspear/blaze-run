@@ -112,6 +112,9 @@ struct Data {
     std::time_t lapTime   = 0;
 
     uint32_t lapNum = 0;
+    uint16_t trackLapM = 0;         ///< [BLAZE-RUN] Non-zero on Indoor Track (lap size in meters).
+    uint16_t manualLapCount = 0;    ///< [BLAZE-RUN] Completed manual track laps.
+    bool     manualLapMode = false; ///< [BLAZE-RUN] True when Indoor Track uses manual lap counting.
 
     // Heart rate, bpm
     float hr            = 0.0f;

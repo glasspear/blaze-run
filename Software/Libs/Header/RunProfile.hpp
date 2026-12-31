@@ -42,6 +42,7 @@ enum class FieldId : uint8_t {
     Calories,
     Clock,
     Battery,
+    Laps,
     Count
 };
 
@@ -57,31 +58,34 @@ enum class RunType : uint8_t {
     Trail = 1,
     Track = 2,
     Treadmill = 3,
-    Count = 4
+    IndoorTrack = 4,
+    Count = 5
 };
 
 inline bool runTypeUsesGps(RunType t)
 {
-    return t != RunType::Treadmill;
+    return t != RunType::Treadmill && t != RunType::IndoorTrack;
 }
 
 inline uint8_t runTypeFitSubSport(RunType t)
 {
     switch (t) {
-        case RunType::Treadmill: return 1; // FIT sub_sport treadmill
-        case RunType::Trail:     return 3; // FIT sub_sport trail
-        case RunType::Track:     return 4; // FIT sub_sport track
-        default:                 return 0; // FIT sub_sport generic
+        case RunType::Treadmill:   return 1; // FIT sub_sport treadmill
+        case RunType::Trail:       return 3; // FIT sub_sport trail
+        case RunType::Track:       return 4; // FIT sub_sport track
+        case RunType::IndoorTrack: return 4; // FIT sub_sport track
+        default:                   return 0; // FIT sub_sport generic
     }
 }
 
 inline const char* runTypeLabel(RunType t)
 {
     switch (t) {
-        case RunType::Trail:     return "Trail";
-        case RunType::Track:     return "Track";
-        case RunType::Treadmill: return "Treadmill";
-        default:                 return "Road";
+        case RunType::Trail:       return "Trail";
+        case RunType::Track:       return "Track";
+        case RunType::Treadmill:   return "Treadmill";
+        case RunType::IndoorTrack: return "Indoor Track";
+        default:                   return "Road";
     }
 }
 
@@ -133,6 +137,7 @@ inline const char*  fieldLabel(FieldId id)
         case FieldId::Calories:  return "Calories";
         case FieldId::Clock:     return "Clock";
         case FieldId::Battery:   return "Battery";
+        case FieldId::Laps:      return "Laps";
         default:                 return "Timer";
     }
 }

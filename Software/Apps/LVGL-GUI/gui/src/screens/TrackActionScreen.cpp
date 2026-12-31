@@ -9,6 +9,7 @@
 #include "gui/screens/ScreenManager.hpp"
 #include "gui/theme/Theme.hpp"
 #include "gui/Format.hpp"
+#include "RunProfile.hpp"
 
 namespace
 {
@@ -22,6 +23,7 @@ const WheelMenu::Item kItems[App::MenuNav::TrackView::Action::ID_COUNT] = {
     // [BLAZE-RUN]
     { Style::Simple, "Map Zoom" },
     { Style::Simple, "Summary" },
+    { Style::Simple, "Edit Dist & Save" },
     { Style::Simple, "Save & End" },
     { Style::Simple, "Discard" },
 };
@@ -75,6 +77,11 @@ void TrackActionScreen::build()
             mItems[count] = kItems[i];
             if (i == Menu::ID_MAP_ZOOM) {
                 mItems[count].text = zoomLabel(mModel.getSettings().mapZoomMode);
+            } else if (i == Menu::ID_EDIT_DIST) {
+                const auto rt = static_cast<RunProfile::RunType>(mModel.getSettings().runType);
+                mItems[count].text = (rt == RunProfile::RunType::Treadmill)
+                    ? "Calibrate & Save"
+                    : "Edit Dist & Save";
             }
             ++count;
         }
@@ -165,6 +172,9 @@ void TrackActionScreen::onKey(uint8_t code)
                 }
                 case Menu::ID_SUMMARY:
                     ScreenManager::instance().goTo(ScreenId::TrackSummary);
+                    break;
+                case Menu::ID_EDIT_DIST:
+                    ScreenManager::instance().goTo(ScreenId::TrackDistanceCalib);
                     break;
                 default:
                     break;
