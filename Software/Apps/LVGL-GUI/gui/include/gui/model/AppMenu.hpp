@@ -55,8 +55,8 @@ struct Position {
 // -----------------------------------------------------------------------------
 
 struct Root {
-    // [BLAZE-RUN] Add ID_RUN_TYPE, Indoor Track options (shown conditionally), and ID_ROUTES.
-    enum Id { ID_START = 0, ID_RUN_TYPE, ID_LAP_MODE, ID_TRACK_SIZE, ID_ROUTES, ID_WORKOUTS, ID_INTERVALS, ID_SETTINGS,
+    // [BLAZE-RUN] Add ID_PROFILE (when synced profiles exist), ID_RUN_TYPE, Indoor Track options, and ID_ROUTES.
+    enum Id { ID_START = 0, ID_PROFILE, ID_RUN_TYPE, ID_LAP_MODE, ID_TRACK_SIZE, ID_ROUTES, ID_WORKOUTS, ID_INTERVALS, ID_SETTINGS,
               ID_COUNT, ID_DEFAULT = ID_START };
 
     // The workout list: a Free run row while a workout is armed, then one
