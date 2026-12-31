@@ -5,14 +5,14 @@
   ],
   "name": "Blaze Run",
   "icon": "Resources/icon_60x60.png",
-  "binary": "BlazeRun_0.2.4.uapp",
-  "appVersion": "0.2.4",
+  "binary": "BlazeRun_0.2.5.uapp",
+  "appVersion": "0.2.5",
   "minKernelVersion": "1.4.0",
   "requiredHardware": [
     "GPS",
     "HR"
   ],
-  "description": "Running app for Road, Trail, Track, and Treadmill (GPS off) with custom data screens, optional auto-pause, structured workouts, run/walk intervals, heart rate and pace alerts, and offline turn-by-turn routes. Works standalone out of the box and pairs with the free Blaze desktop app (https://github.com/glasspear/blaze/releases) for custom screen layouts, run profiles, and route syncing.",
+  "description": "Running app for Road, Trail, Track, Indoor Track, and Treadmill (GPS off). Includes live indoor distance and pace, manual track lap counting, post-run distance calibration, custom data screens, optional auto-pause, structured workouts, run/walk intervals, heart rate, pace, fuel, and drink alerts, plus offline turn-by-turn routes with Climb View. Works standalone out of the box and pairs with the free Blaze desktop app (https://github.com/glasspear/blaze/releases) for custom screen layouts, run profiles, and route syncing.",
   "id": "C50AB15D9FDC197B",
   "stravaExport": true,
   "supportsLaps": true,
