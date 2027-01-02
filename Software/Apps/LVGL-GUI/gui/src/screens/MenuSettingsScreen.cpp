@@ -26,6 +26,16 @@ const char* zoomTip(uint8_t mode)
         default: return "Auto";
     }
 }
+
+constexpr RunProfile::RunType kRunTypeOrder[] = {
+    RunProfile::RunType::Road,
+    RunProfile::RunType::Trail,
+    RunProfile::RunType::Track,
+    RunProfile::RunType::IndoorTrack,
+    RunProfile::RunType::Treadmill,
+    RunProfile::RunType::Race,
+};
+constexpr size_t kRunTypeOrderCount = sizeof(kRunTypeOrder) / sizeof(kRunTypeOrder[0]);
 } // namespace
 
 void MenuSettingsScreen::build()
@@ -38,7 +48,6 @@ void MenuSettingsScreen::build()
     mItems[Menu::ID_SOUNDS]      = { Style::Toggle, "Sounds", "Sounds", &poppins_semibold_25 };
     mItems[Menu::ID_VIBRO]       = { Style::Toggle, "Vibration", "Vibration", &poppins_semibold_25 };
     mItems[Menu::ID_MAP_ZOOM]    = { Style::Tip, "Map Zoom", nullptr, &poppins_semibold_25, "Auto", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Auto" };
-    mItems[Menu::ID_PROFILE]     = { Style::Tip, "Profile", nullptr, &poppins_semibold_25, "Default", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Default" };
     mItems[Menu::ID_RUN_TYPE]    = { Style::Tip, "Run Type", nullptr, &poppins_semibold_25, "Road", SDK::GUI::Color::WHITE, false, nullptr, {}, nullptr, {}, "Road" };
 
     mMenu      = std::make_unique<WheelMenu>(mRoot, mItems, Menu::ID_COUNT);
@@ -95,15 +104,17 @@ void MenuSettingsScreen::onKey(uint8_t code)
                 sett.mapZoomMode = static_cast<uint8_t>((sett.mapZoomMode + 1) % 4);
                 mModel.saveSettings(sett);
                 onSettings(sett);
-            } else if (mMenu->selected() == Menu::ID_PROFILE) {
-                const RunProfile::ProfileSet& ps = mModel.getProfiles();
-                if (ps.loaded && ps.profileCount > 0) {
-                    mModel.selectProfile(static_cast<uint8_t>((ps.activeIndex + 1) % ps.profileCount));
-                    onSettings(mModel.getSettings());
-                }
             } else if (mMenu->selected() == Menu::ID_RUN_TYPE) {
                 Settings sett = mModel.getSettings();
-                sett.runType = static_cast<uint8_t>((sett.runType + 1) % static_cast<uint8_t>(RunProfile::RunType::Count));
+                const auto current = static_cast<RunProfile::RunType>(sett.runType);
+                size_t idx = 0;
+                for (size_t i = 0; i < kRunTypeOrderCount; ++i) {
+                    if (kRunTypeOrder[i] == current) {
+                        idx = i;
+                        break;
+                    }
+                }
+                sett.runType = static_cast<uint8_t>(kRunTypeOrder[(idx + 1) % kRunTypeOrderCount]);
                 mModel.saveSettings(sett);
                 onSettings(sett);
             } else {
@@ -130,13 +141,15 @@ void MenuSettingsScreen::onSettings(const Settings& settings)
     mItems[Menu::ID_VIBRO].toggleState       = settings.vibroEn;
     mItems[Menu::ID_MAP_ZOOM].tip            = zoomTip(settings.mapZoomMode);
     mItems[Menu::ID_MAP_ZOOM].itemTip        = zoomTip(settings.mapZoomMode);
-    const RunProfile::Profile* prof          = mModel.getActiveProfile();
-    const char* profName                     = prof ? prof->name : "Built-in";
-    mItems[Menu::ID_PROFILE].tip             = profName;
-    mItems[Menu::ID_PROFILE].itemTip         = profName;
     const char* rtLabel                      = RunProfile::runTypeLabel(static_cast<RunProfile::RunType>(settings.runType));
     mItems[Menu::ID_RUN_TYPE].tip            = rtLabel;
     mItems[Menu::ID_RUN_TYPE].itemTip        = rtLabel;
+    if (mSensorRow) {
+        const bool gpsOn = RunProfile::runTypeUsesGps(static_cast<RunProfile::RunType>(settings.runType));
+        mSensorRow->setGps(gpsOn
+            ? Widgets::SensorStatusRow::gpsState(mModel.hasGpsFix())
+            : Widgets::SensorStatusRow::State::Absent);
+    }
     mMenu->refresh();
 }
 
@@ -147,7 +160,11 @@ void MenuSettingsScreen::onProfilesUpdate()
 
 void MenuSettingsScreen::onGpsFix(bool acquired)
 {
-    mSensorRow->setGps(Widgets::SensorStatusRow::gpsState(acquired));
+    const bool gpsOn = RunProfile::runTypeUsesGps(
+        static_cast<RunProfile::RunType>(mModel.getSettings().runType));
+    mSensorRow->setGps(gpsOn
+        ? Widgets::SensorStatusRow::gpsState(acquired)
+        : Widgets::SensorStatusRow::State::Absent);
 }
 
 void MenuSettingsScreen::onAccessoryStatus(uint8_t state, const char* /*name*/)

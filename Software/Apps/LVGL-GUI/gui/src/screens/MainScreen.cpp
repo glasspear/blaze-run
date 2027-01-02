@@ -104,6 +104,23 @@ void MainScreen::build()
     mTitle     = std::make_unique<Widgets::Title>(mRoot, Strings::kAppNameUc);
     mSensorRow = std::make_unique<Widgets::SensorStatusRow>(mRoot, 0, 52, 240, 24);
 
+    // [BLAZE-RUN] Clear banner whenever Treadmill or Indoor Track turns GPS off.
+    mIndoorBadge = lv_obj_create(mRoot);
+    lv_obj_set_size(mIndoorBadge, 126, 20);
+    lv_obj_align(mIndoorBadge, LV_ALIGN_TOP_MID, 0, 54);
+    lv_obj_set_style_bg_color(mIndoorBadge, lv_color_hex(Color::YELLOW_DARK), 0);
+    lv_obj_set_style_bg_opa(mIndoorBadge, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(mIndoorBadge, 0, 0);
+    lv_obj_set_style_radius(mIndoorBadge, 10, 0);
+    lv_obj_set_style_pad_all(mIndoorBadge, 0, 0);
+    lv_obj_remove_flag(mIndoorBadge, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t* indoorLbl = lv_label_create(mIndoorBadge);
+    lv_label_set_text(indoorLbl, "INDOOR / NO GPS");
+    lv_obj_set_style_text_font(indoorLbl, Theme::font(Theme::Font::Regular14), 0);
+    lv_obj_set_style_text_color(indoorLbl, lv_color_hex(Color::BLACK), 0);
+    lv_obj_center(indoorLbl);
+    lv_obj_add_flag(mIndoorBadge, LV_OBJ_FLAG_HIDDEN);
+
     mButtons->set(Widgets::Buttons::NONE, Widgets::Buttons::NONE,
                   Widgets::Buttons::AMBER, Widgets::Buttons::WHITE);
 }
@@ -130,8 +147,18 @@ void MainScreen::onWorkoutList()
     mArmed = lib != nullptr && armed >= 0 && static_cast<size_t>(armed) < lib->size();
     mRunWalk = !mArmed && mModel.startMode(false) == RunAlerts::StartMode::RunWalk;
     WheelMenu::Item& start = mItems[Menu::ID_START];
+    const auto rt = static_cast<RunProfile::RunType>(mModel.getSettings().runType);
+    const bool gpsOn = RunProfile::runTypeUsesGps(rt);
+    const char* activeLabel = RunProfile::runTypeLabel(rt);
     if (mArmed) {
-        WorkoutUi::toText(lib->entry(static_cast<size_t>(armed)).name, mArmedName, sizeof(mArmedName));
+        char wktName[48];
+        WorkoutUi::toText(lib->entry(static_cast<size_t>(armed)).name, wktName, sizeof(wktName));
+        if (!gpsOn) {
+            snprintf(mArmedName, sizeof(mArmedName), "%s: %s", activeLabel, wktName);
+        } else {
+            strncpy(mArmedName, wktName, sizeof(mArmedName) - 1);
+            mArmedName[sizeof(mArmedName) - 1] = '\0';
+        }
         WorkoutUi::fitWidth(mArmedName, sizeof(mArmedName), Theme::font(Theme::Font::Italic18), 180);
         start.style   = Style::Tip;
         start.tip     = mArmedName;
@@ -145,12 +172,16 @@ void MainScreen::onWorkoutList()
         start.tip     = mArmedName;
         start.itemTip = "";
     } else if (mRunWalk) {
+        if (!gpsOn) {
+            snprintf(mArmedName, sizeof(mArmedName), "%s: %s", activeLabel, RunAlerts::kRunWalkName);
+            WorkoutUi::fitWidth(mArmedName, sizeof(mArmedName), Theme::font(Theme::Font::Italic18), 180);
+            start.tip = mArmedName;
+        } else {
+            start.tip = RunAlerts::kRunWalkName;
+        }
         start.style   = Style::Tip;
-        start.tip     = RunAlerts::kRunWalkName;
         start.itemTip = "";
     } else {
-        const char* activeLabel = RunProfile::runTypeLabel(
-            static_cast<RunProfile::RunType>(mModel.getSettings().runType));
         start.style   = Style::Tip;
         start.tip     = activeLabel;
         start.itemTip = "";
@@ -325,11 +356,23 @@ void MainScreen::confirm()
 void MainScreen::updateBackground()
 {
     // Start without a fix is greyed out and R1 hidden (unless Treadmill / Indoor Track turns GPS off).
-    const bool gpsOptional = !RunProfile::runTypeUsesGps(
+    const bool gpsOn = RunProfile::runTypeUsesGps(
         static_cast<RunProfile::RunType>(mModel.getSettings().runType));
-    const bool startBlocked = itemAt(mMenu->selected()) == Menu::ID_START && !mGpsFix && !gpsOptional;
+    const bool startBlocked = itemAt(mMenu->selected()) == Menu::ID_START && !mGpsFix && gpsOn;
     mMenu->setBackground(startBlocked ? Color::GRAY_DARK : Color::TEAL_DARK);
     mButtons->setR1(startBlocked ? Widgets::Buttons::NONE : Widgets::Buttons::AMBER);
+    if (mSensorRow) {
+        mSensorRow->setGps(gpsOn
+            ? Widgets::SensorStatusRow::gpsState(mGpsFix)
+            : Widgets::SensorStatusRow::State::Absent);
+    }
+    if (mIndoorBadge) {
+        if (gpsOn) {
+            lv_obj_add_flag(mIndoorBadge, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_remove_flag(mIndoorBadge, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 }
 
 void MainScreen::onIdleTimeout()
@@ -342,7 +385,6 @@ void MainScreen::onIdleTimeout()
 void MainScreen::onGpsFix(bool acquired)
 {
     mGpsFix = acquired;
-    mSensorRow->setGps(Widgets::SensorStatusRow::gpsState(acquired));
     updateBackground();
 }
 

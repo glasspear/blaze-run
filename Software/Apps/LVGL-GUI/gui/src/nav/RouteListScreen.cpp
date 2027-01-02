@@ -96,6 +96,13 @@ void RouteListScreen::onKey(uint8_t code)
         case Btn::R1: {
             const uint16_t sel = mMenu ? mMenu->selected() : 0;
             const int16_t idx = (sel == 0) ? -1 : static_cast<int16_t>(sel - 1);
+            // [BLAZE-RUN] Arming a GPS route switches out of indoor (no-GPS) modes to Road.
+            if (idx >= 0 && !RunProfile::runTypeUsesGps(
+                    static_cast<RunProfile::RunType>(mModel.getSettings().runType))) {
+                Settings sett = mModel.getSettings();
+                sett.runType = static_cast<uint8_t>(RunProfile::RunType::Road);
+                mModel.saveSettings(sett);
+            }
             mModel.selectRoute(idx);
             mModel.menu().set(App::MenuNav::Root::ID_START);
             ScreenManager::instance().goTo(ScreenId::Main);

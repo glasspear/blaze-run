@@ -66,6 +66,7 @@ private:
 
     std::unique_ptr<Widgets::Title>           mTitle;
     std::unique_ptr<Widgets::SensorStatusRow> mSensorRow;
+    lv_obj_t*                                 mIndoorBadge = nullptr;
     std::unique_ptr<Widgets::Buttons>         mButtons;
     std::unique_ptr<WheelMenu>                mMenu;
 };

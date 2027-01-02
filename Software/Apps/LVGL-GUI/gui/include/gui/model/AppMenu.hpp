@@ -121,10 +121,10 @@ struct Root {
     };
 
     struct Settings {
-        // [BLAZE-RUN] Add Auto-Pause, Sounds, Vibration, Map Zoom, Profile, and Run Type toggles/cyclers.
+        // [BLAZE-RUN] Add Auto-Pause, Sounds, Vibration, Map Zoom, and 1:1 Run Type toggles/cyclers.
         enum Id {
             ID_ALERTS = 0, ID_RUN_ALERTS, ID_AUTO_PAUSE, ID_PHONE_NOTIF, ID_SOUNDS, ID_VIBRO,
-            ID_MAP_ZOOM, ID_PROFILE, ID_RUN_TYPE,
+            ID_MAP_ZOOM, ID_RUN_TYPE,
             ID_COUNT, ID_DEFAULT = ID_ALERTS
         };
 
